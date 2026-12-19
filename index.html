@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bazaar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2352e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#16213a;--mute:#5d6b86;--line:#dde3ef;--pri:#2352e8;--hl:#ffd23f;--ok:#0f8a4f;--bad:#b91c1c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1524;--card:#192137;--ink:#edf0f8;--mute:#9aa6c0;--line:#2a3550;--pri:#7597ff;--ok:#4fd48d;--bad:#ff8080;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Verdana,sans-serif;font-size:16px;padding-bottom:env(safe-area-inset-bottom,0px)}
+header{position:sticky;top:0;background:var(--pri);padding:calc(10px + env(safe-area-inset-top,0px)) 14px 12px;z-index:5}
+.hrow{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:24px;font-weight:700;color:#fff}.logo b{color:var(--hl)}
+.link{background:none;border:0;color:#fff;font:inherit;text-decoration:underline;cursor:pointer}
+#q{width:100%;margin-top:8px;padding:11px;border:0;border-radius:6px;font:inherit;background:#fff;color:#16213a}
+.wrap{max-width:600px;margin:0 auto;padding:12px 14px 90px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.chip{flex:none;padding:8px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;font:inherit;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:10px 0;color:var(--mute);font-size:14px}
+select,input{padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink);font:inherit;width:100%}
+.bar select{width:auto;padding:6px}
+.rowc{position:relative}
+.item{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+.item.feat{border-color:var(--hl);box-shadow:0 0 0 1px var(--hl)}
+.pic{flex:none;width:84px;height:84px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:38px}
+.t{font-weight:700;margin-bottom:2px}.p{font-size:20px;font-weight:700;color:var(--pri)}.m{color:var(--mute);font-size:14px}
+.tag{position:absolute;top:8px;right:8px;background:var(--hl);color:#16213a;font-size:12px;font-weight:700;padding:2px 7px;border-radius:3px}
+.heart{position:absolute;bottom:8px;right:10px;font-size:22px;background:none;border:0;cursor:pointer;color:var(--mute)}
+.heart[aria-pressed="true"]{color:#e0245e}
+.btn{padding:12px 14px;border:0;border-radius:6px;font:inherit;font-weight:700;cursor:pointer;background:var(--pri);color:#fff;width:100%;margin-top:10px;display:block;text-align:center;text-decoration:none}
+.btn.alt{background:var(--ok);color:#fff}.btn.gh{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.bad{background:var(--bad)}
+.btn:focus-visible,.chip:focus-visible,.item:focus-visible,.heart:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+.fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:auto;padding:14px 20px;border-radius:30px;z-index:6}
+dialog{width:min(540px,94vw);max-height:92vh;overflow:auto;border:0;border-radius:10px;background:var(--card);color:var(--ink);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
+.big{overflow:hidden;font-size:34px;text-align:center;padding:26px;border-radius:8px;margin-bottom:10px}
+.chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px;border:1px dashed var(--hl);border-radius:6px}
+.chk input{width:auto;margin-top:3px}
+.empty{text-align:center;color:var(--mute);padding:34px 10px}
+.note{color:var(--mute);font-size:13px;margin-top:12px}
+.err{color:var(--bad);font-size:14px;min-height:18px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow"><div class="logo">Baz<b>aar</b></div><button class="link" id="authBtn">Sign in</button></div>
+  <input id="q" type="search" placeholder="Search cars, phones, stays" aria-label="Search">
+</header>
+<div class="wrap">
+  <div class="chips" id="chips" role="group" aria-label="Category"></div>
+  <div class="bar"><span id="count"></span>
+    <select id="sort" aria-label="Sort"><option value="feat">Featured first</option><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></div>
+  <div id="list"></div>
+  <p class="note" id="status" aria-live="polite">Loading listings...</p>
+  <button class="btn gh" id="review" style="display:none">Review featured payments</button>
+</div>
+<button class="btn fab" id="post">Sell or list</button>
+
+<dialog id="auth">
+  <div style="font-size:22px;font-weight:700">Sign in to sell</div>
+  <label for="ph">Mobile number</label><input id="ph" type="tel" inputmode="tel" placeholder="9876543210" autocomplete="tel">
+  <button class="btn" id="sendCode">Send code by SMS</button>
+  <div id="codeBox" style="display:none"><label for="otp">6-digit code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code"><button class="btn alt" id="verify">Verify and sign in</button></div>
+  <div id="recaptcha"></div>
+  <p class="note" style="margin-top:18px">Or use email</p>
+  <label for="em">Email</label><input id="em" type="email" autocomplete="email">
+  <label for="pw">Password (6+ characters)</label><input id="pw" type="password" autocomplete="current-password">
+  <div class="err" id="authErr" role="alert"></div>
+  <button class="btn" id="signin">Sign in</button>
+  <button class="btn gh" id="signup">Create account</button>
+  <button class="btn gh" id="authClose">Close</button>
+</dialog>
+
+<dialog id="det"><div id="detBody"></div><button class="btn gh" id="detClose">Close</button></dialog>
+
+<dialog id="pdlg">
+  <div style="font-size:22px;font-weight:700">Post a listing</div>
+  <label for="pCat">Category</label><select id="pCat"><option>Cars</option><option>Phones</option><option>Stays</option></select>
+  <label for="pTitle">Title</label><input id="pTitle" placeholder="2017 Hyundai i20 Sportz">
+  <label for="pPrice" id="pPriceL">Price</label><input id="pPrice" type="number" inputmode="numeric">
+  <label for="pCity">City</label><input id="pCity" placeholder="Hyderabad">
+  <label for="pWa">WhatsApp number with country code</label><input id="pWa" inputmode="numeric" placeholder="919999999999">
+  <label for="pPhoto">Photo (optional)</label><input id="pPhoto" type="file" accept="image/*">
+  <div class="chk"><input type="checkbox" id="pFeat"><label for="pFeat" style="margin:0;color:var(--ink)" id="featLabel"></label></div>
+  <div class="err" id="postErr" role="alert"></div>
+  <button class="btn" id="pSave">Post listing</button><button class="btn gh" id="pCancel">Cancel</button>
+</dialog>
+
+<dialog id="pay">
+  <div style="font-size:22px;font-weight:700">Feature your listing</div>
+  <p class="m" id="payTitle"></p>
+  <a class="btn" id="upiLink" href="#">Pay with UPI</a>
+  <p class="note" id="upiNote"></p>
+  <label for="txn">UPI transaction ID after paying</label><input id="txn" placeholder="12 digit transaction ID">
+  <div class="err" id="payErr" role="alert"></div>
+  <button class="btn alt" id="paid">I have paid</button><button class="btn gh" id="payLater">Pay later</button>
+</dialog>
+
+<dialog id="rev"><div style="font-size:22px;font-weight:700">Featured payments to check</div><div id="revBody"></div><button class="btn gh" id="revClose">Close</button></dialog>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,RecaptchaVerifier,signInWithPhoneNumber,PhoneAuthProvider,signInWithCredential} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,addDoc,doc,getDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getStorage,ref,uploadBytes,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+import {FIREBASE_CONFIG,UPI_ID,PRICE,DAYS} from "./config.js";
+
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rs=n=>"Rs "+Number(n).toLocaleString("en-IN");
+const CATS=["All","Cars","Phones","Stays","Saved"],ICON={Cars:"🚗",Phones:"📱",Stays:"🏨"},COL={Cars:"#dbe6ff",Phones:"#e3f6e8",Stays:"#fff0d6"};
+let listings=[],cat="All",user=null,isAdmin=false,payId=null,favs=[];
+try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
+const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
+
+$("featLabel").textContent="Feature this listing for "+rs(PRICE)+". It shows at the top with a gold tag for "+DAYS+" days. You pay by UPI after posting.";
+$("upiNote").textContent="If your UPI app does not open, pay "+rs(PRICE)+" to UPI ID "+UPI_ID+" from any UPI app.";
+
+let db,auth,storage;
+try{
+  const app=initializeApp(FIREBASE_CONFIG);auth=getAuth(app);db=getFirestore(app);storage=getStorage(app);
+}catch(e){$("status").textContent="Firebase is not set up yet. See SETUP.md."}
+
+const imgOk=u=>typeof u==="string"&&u.startsWith("https://");
+const isFeat=x=>(x.featuredUntil||0)>Date.now();
+function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join("")}
+function render(){
+  const q=$("q").value.toLowerCase().trim(),s=$("sort").value;
+  let a=listings.filter(x=>cat==="Saved"?favs.includes(x.id):(cat==="All"||x.cat===cat))
+    .filter(x=>!q||(x.title+" "+x.city+" "+x.meta+" "+x.cat).toLowerCase().includes(q));
+  a.sort((x,y)=>s==="lo"?x.price-y.price:s==="hi"?y.price-x.price:s==="new"?y.ts-x.ts:(isFeat(y)-isFeat(x))||(y.ts-x.ts));
+  $("count").textContent=a.length+" listings";
+  if(!a.length){$("list").innerHTML='<div class="empty">'+(cat==="Saved"?"Nothing saved yet. Tap the heart on a listing.":"No listings yet. Tap Sell or list to post the first one.")+'</div>';return}
+  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+esc(x.city)+'</div><div class="m">'+esc(x.meta)+'</div></div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
+}
+chips();render();
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.dataset.c;chips();render()};
+$("q").oninput=render;$("sort").onchange=render;
+
+if(db){
+  onSnapshot(query(collection(db,"listings"),orderBy("ts","desc"),limit(200)),snap=>{
+    listings=snap.docs.map(d=>({id:d.id,...d.data()}));
+    $("status").textContent="";render();if($("rev").open)reviewList();
+  },()=>{$("status").textContent="Could not load listings. Check your internet connection and the Firebase setup."});
+  onAuthStateChanged(auth,async u=>{
+    user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("review").style.display="none";
+    if(u){try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin)$("review").style.display="block"}catch(e){}}
+    render();
+  });
+}
+
+$("list").onclick=e=>{
+  const h=e.target.closest("[data-h]");
+  if(h){const i=favs.indexOf(h.dataset.h);i>-1?favs.splice(i,1):favs.push(h.dataset.h);saveFavs();render();return}
+  const b=e.target.closest(".item");if(!b)return;
+  const x=listings.find(y=>y.id===b.dataset.id);if(!x)return;
+  const msg="Hi, I saw your listing on Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
+  const mine=user&&x.ownerId===user.uid;
+  $("detBody").innerHTML='<div class="big" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+
+    '<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
+    (mine&&!isFeat(x)&&!x.payTxn?'<button class="btn" id="featBtn">Feature this listing</button>':'')+
+    (mine&&x.payTxn&&!isFeat(x)?'<p class="note">Payment submitted. Waiting for approval.</p>':'')+
+    (mine||isAdmin?'<button class="btn bad" id="delBtn">Delete listing</button>':'');
+  const wa=(x.wa||"").replace(/\D/g,"");
+  $("wa").href="https://wa.me/"+wa+"?text="+encodeURIComponent(msg);$("wa").target="_blank";$("wa").rel="noopener";
+  if($("featBtn"))$("featBtn").onclick=()=>{$("det").close();openPay(x.id,x.title)};
+  if($("delBtn"))$("delBtn").onclick=async function(){
+    if(!this.dataset.sure){this.dataset.sure=1;this.textContent="Tap again to delete";return}
+    try{await deleteDoc(doc(db,"listings",x.id));$("det").close()}catch(e){this.textContent="Could not delete"}
+  };
+  $("det").showModal();
+};
+$("detClose").onclick=()=>$("det").close();
+
+// ---- Sign in ----
+function authErr(e){const c=(e&&e.code)||"";return c.includes("invalid")||c.includes("wrong")||c.includes("user-not-found")?"Email or password is wrong.":c.includes("email-already")?"This email already has an account. Tap Sign in.":c.includes("weak")?"Use a password with 6 or more characters.":c.includes("too-many")?"Too many tries. Wait a while and try again.":c.includes("phone")?"Check the mobile number and try again.":c.includes("network")?"No internet connection.":"Could not sign in. Try again."}
+$("authBtn").onclick=()=>{if(user){signOut(auth)}else{$("authErr").textContent="";$("auth").showModal()}};
+$("authClose").onclick=()=>$("auth").close();
+$("signin").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
+$("signup").onclick=async()=>{try{await createUserWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
+
+// ---- Phone login ----
+const native=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const FA=native?window.Capacitor.Plugins.FirebaseAuthentication:null;
+let verId=null,confirmation=null,verifier=null;
+const phoneNum=()=>{let p=$("ph").value.replace(/[\s-]/g,"");if(!p.startsWith("+"))p="+91"+p.replace(/^0+/,"");return p};
+$("sendCode").onclick=async()=>{
+  $("authErr").textContent="";
+  const p=phoneNum();
+  if(!/^\+\d{10,14}$/.test(p)){$("authErr").textContent="Enter a valid mobile number.";return}
+  try{
+    if(native){
+      await FA.removeAllListeners();
+      await FA.addListener("phoneCodeSent",e=>{verId=e.verificationId;$("codeBox").style.display="block"});
+      await FA.addListener("phoneVerificationFailed",e=>{$("authErr").textContent="Could not send the code. "+((e&&e.message)||"")});
+      await FA.signInWithPhoneNumber({phoneNumber:p});
+    }else{
+      if(!verifier)verifier=new RecaptchaVerifier(auth,"recaptcha",{size:"invisible"});
+      confirmation=await signInWithPhoneNumber(auth,p,verifier);
+      $("codeBox").style.display="block";
+    }
+  }catch(e){$("authErr").textContent=authErr(e)}
+};
+$("verify").onclick=async()=>{
+  const code=$("otp").value.trim();
+  if(code.length<6){$("authErr").textContent="Enter the 6-digit code.";return}
+  try{
+    if(native)await signInWithCredential(auth,PhoneAuthProvider.credential(verId,code));
+    else await confirmation.confirm(code);
+    $("auth").close();
+  }catch(e){$("authErr").textContent="That code did not work. Check it and try again."}
+};
+
+// ---- Photos ----
+function shrink(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),"image/jpeg",.78)};im.src=r.result};r.readAsDataURL(file)})}
+
+// ---- Post a listing ----
+$("post").onclick=()=>{if(!user){$("authErr").textContent="Sign in or create an account to post.";$("auth").showModal();return}$("postErr").textContent="";$("pdlg").showModal()};
+$("pCancel").onclick=()=>$("pdlg").close();
+$("pCat").onchange=()=>{$("pPriceL").textContent=$("pCat").value==="Stays"?"Price per night":"Price"};
+$("pSave").onclick=async()=>{
+  const t=$("pTitle").value.trim(),p=+$("pPrice").value;
+  if(!t||!p){$("postErr").textContent="Enter a title and a price.";return}
+  const want=$("pFeat").checked;
+  let photo="";
+  const f=$("pPhoto").files[0];
+  $("pSave").disabled=true;
+  if(f){
+    $("postErr").textContent="Uploading photo...";
+    try{
+      const b=await shrink(f),rf=ref(storage,"listings/"+user.uid+"/"+Date.now()+".jpg");
+      await uploadBytes(rf,b,{contentType:"image/jpeg"});photo=await getDownloadURL(rf);
+    }catch(e){$("postErr").textContent="Could not upload the photo. Try another photo or post without one.";$("pSave").disabled=false;return}
+    $("postErr").textContent="";
+  }
+  try{
+    const r=await addDoc(collection(db,"listings"),{photo,ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
+    ["pTitle","pPrice","pCity","pWa","pPhoto"].forEach(i=>$(i).value="");$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
+    if(want)openPay(r.id,t);
+  }catch(e){$("postErr").textContent="Could not post. Check your internet connection.";$("pSave").disabled=false}
+};
+
+// ---- Featured payment (UPI) ----
+function openPay(id,title){
+  payId=id;$("payTitle").textContent=title;$("txn").value="";$("payErr").textContent="";
+  $("upiLink").textContent="Pay "+rs(PRICE)+" with UPI";
+  $("upiLink").href="upi://pay?pa="+UPI_ID+"&pn=Bazaar&am="+PRICE+"&cu=INR&tn="+encodeURIComponent("Featured listing");
+  $("pay").showModal();
+}
+$("payLater").onclick=()=>$("pay").close();
+$("paid").onclick=async()=>{
+  const tx=$("txn").value.trim();
+  if(tx.length<6){$("payErr").textContent="Enter the transaction ID from your UPI app.";return}
+  try{await updateDoc(doc(db,"listings",payId),{payTxn:tx,payAt:Date.now()});$("pay").close();$("status").textContent="Payment submitted. Your listing gets the Featured tag after it is checked."}
+  catch(e){$("payErr").textContent="Could not save. Try again."}
+};
+
+// ---- Admin: approve payments ----
+function reviewList(){
+  const p=listings.filter(x=>x.payTxn&&!isFeat(x));
+  $("revBody").innerHTML=p.length?p.map(x=>'<div style="border-bottom:1px solid var(--line);padding:8px 0"><b>'+esc(x.title)+'</b><div class="m">Transaction ID: '+esc(x.payTxn)+'</div><button class="btn" data-ap="'+esc(x.id)+'">Approve for '+DAYS+' days</button><button class="btn gh" data-rj="'+esc(x.id)+'">Reject</button></div>').join(""):'<p class="m">No payments waiting.</p>';
+}
+$("review").onclick=()=>{reviewList();$("rev").showModal()};
+$("revClose").onclick=()=>$("rev").close();
+$("revBody").onclick=async e=>{
+  const a=e.target.closest("[data-ap]"),r=e.target.closest("[data-rj]");
+  try{
+    if(a)await updateDoc(doc(db,"listings",a.dataset.ap),{featuredUntil:Date.now()+DAYS*864e5});
+    if(r)await updateDoc(doc(db,"listings",r.dataset.rj),{payTxn:""});
+  }catch(err){$("status").textContent="Could not update. Check that your account is listed as an admin."}
+};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

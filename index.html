@@ -58,6 +58,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
     <select id="sort" aria-label="Sort"><option value="feat">Featured first</option><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></div>
   <div id="list"></div>
   <p class="note" id="status" aria-live="polite">Loading listings...</p>
+  <p class="note" id="who" style="word-break:break-all"></p>
   <button class="btn gh" id="review" style="display:none">Review featured payments</button>
 </div>
 <button class="btn fab" id="post">Sell or list</button>
@@ -151,7 +152,9 @@ if(db){
   },()=>{$("status").textContent="Could not load listings. Check your internet connection and the Firebase setup."});
   onAuthStateChanged(auth,async u=>{
     user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("review").style.display="none";
-    if(u){try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin)$("review").style.display="block"}catch(e){}}
+    if(u){let why="";try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin)$("review").style.display="block"}catch(e){why=" Error: "+((e&&e.code)||"unknown")+"."}
+      $("who").textContent="Signed in as "+(u.email||u.phoneNumber||"unknown")+". Admin: "+(isAdmin?"yes":"no")+"."+why+" Your ID: "+u.uid}
+    else $("who").textContent="";
     render();
   });
 }

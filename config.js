@@ -1,12 +1,10 @@
-// Edit the values between the quotes. Do not change anything else.
-// Firebase values: Firebase console > Project settings > Your apps > Web app.
 export const FIREBASE_CONFIG = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  appId: "PASTE_APP_ID",
-  storageBucket: "PASTE_STORAGE_BUCKET"
+  apiKey: "AIzaSyA67Q4L00TLSEoPx1LhCD-NqbGgcMA1UdU",
+  authDomain: "bazaar-5fdfc.firebaseapp.com",
+  projectId: "bazaar-5fdfc",
+  appId: "1:72157973580:web:40ec7216164813c1e1f8e9",
+  storageBucket: "bazaar-5fdfc.firebasestorage.app"
 };
 export const UPI_ID = "9985833100@ptsbi";
-export const PRICE = 99;   // price of a Featured listing in rupees
-export const DAYS = 7;     // how many days a listing stays Featured
+export const PRICE = 99;
+export const DAYS = 7;

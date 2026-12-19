@@ -180,7 +180,19 @@ $("list").onclick=e=>{
 $("detClose").onclick=()=>$("det").close();
 
 // ---- Sign in ----
-function authErr(e){const c=(e&&e.code)||"";return c.includes("invalid")||c.includes("wrong")||c.includes("user-not-found")?"Email or password is wrong.":c.includes("email-already")?"This email already has an account. Tap Sign in.":c.includes("weak")?"Use a password with 6 or more characters.":c.includes("too-many")?"Too many tries. Wait a while and try again.":c.includes("phone")?"Check the mobile number and try again.":c.includes("network")?"No internet connection.":"Could not sign in. Try again."}
+function authErr(e){const c=(e&&e.code)||"";
+  const m=c.includes("operation-not-allowed")?"This sign-in method is not turned on in Firebase.":
+  c.includes("unauthorized-domain")?"This website address is not allowed in Firebase yet.":
+  c.includes("captcha")||c.includes("app-credential")?"The security check failed. Refresh the page and try again.":
+  c.includes("billing")?"Firebase needs billing for real SMS. Use the test number.":
+  c.includes("quota")?"Too many SMS today. Try the test number.":
+  c.includes("too-many")?"Too many tries. Wait a while and try again.":
+  c.includes("email-already")?"This email already has an account. Tap Sign in.":
+  c.includes("weak")?"Use a password with 6 or more characters.":
+  c.includes("invalid-phone")?"Check the mobile number and try again.":
+  c.includes("invalid-email")||c.includes("invalid-credential")||c.includes("wrong")||c.includes("user-not-found")?"Email or password is wrong.":
+  c.includes("network")?"No internet connection.":"Could not sign in.";
+  return m+(c?" ("+c+")":"")}
 $("authBtn").onclick=()=>{if(user){signOut(auth)}else{$("authErr").textContent="";$("auth").showModal()}};
 $("authClose").onclick=()=>$("auth").close();
 $("signin").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
@@ -215,7 +227,7 @@ $("verify").onclick=async()=>{
     if(native)await signInWithCredential(auth,PhoneAuthProvider.credential(verId,code));
     else await confirmation.confirm(code);
     $("auth").close();
-  }catch(e){$("authErr").textContent="That code did not work. Check it and try again."}
+  }catch(e){$("authErr").textContent="That code did not work. Check it and try again. ("+((e&&e.code)||"error")+")"}
 };
 
 // ---- Photos ----

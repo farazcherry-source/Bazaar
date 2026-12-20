@@ -97,7 +97,15 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 <dialog id="pay">
   <div style="font-size:22px;font-weight:700">Feature your listing</div>
   <p class="m" id="payTitle"></p>
-  <a class="btn" id="upiLink" href="#">Pay with UPI</a>
+  <ol id="payHow" style="padding-left:20px;line-height:1.6;margin:8px 0"></ol>
+  <div class="chk" style="flex-direction:column;align-items:stretch">
+    <div class="m">Pay to this UPI ID</div>
+    <div id="upiId" style="font-weight:700;font-size:18px;word-break:break-all"></div>
+    <button class="btn gh" id="copyUpi" style="margin-top:6px">Copy UPI ID</button>
+  </div>
+  <img id="upiQr" alt="UPI QR code" style="display:none;margin:12px auto 0;width:210px;max-width:100%;border-radius:6px;background:#fff">
+  <p class="note" id="qrNote" style="display:none;text-align:center;margin-top:4px">Or scan this QR from another phone.</p>
+  <a class="btn gh" id="upiLink" href="#">Try opening my UPI app</a>
   <p class="note" id="upiNote"></p>
   <label for="txn">UPI transaction ID after paying</label><input id="txn" placeholder="12 digit transaction ID">
   <div class="err" id="payErr" role="alert"></div>
@@ -123,7 +131,14 @@ try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
 
 $("featLabel").textContent="Feature this listing for "+rs(PRICE)+". It shows at the top with a gold tag for "+DAYS+" days. You pay by UPI after posting.";
-$("upiNote").textContent="If your UPI app does not open, pay "+rs(PRICE)+" to UPI ID "+UPI_ID+" from any UPI app.";
+$("payHow").innerHTML="<li>Open PhonePe, Google Pay, Paytm or any UPI app.</li><li>Choose <b>Pay to UPI ID</b> or <b>Pay to mobile number</b>.</li><li>Pay exactly <b>"+rs(PRICE)+"</b> to the UPI ID below.</li><li>Copy the <b>transaction ID</b> from the payment result and enter it here.</li>";
+$("upiId").textContent=UPI_ID;
+$("upiNote").textContent="If the Try opening button shows a safety warning, ignore it and use the steps above.";
+$("copyUpi").onclick=async()=>{try{await navigator.clipboard.writeText(UPI_ID);$("copyUpi").textContent="Copied"}catch(e){$("copyUpi").textContent="Press and hold the ID to copy"}};
+{const qr=$("upiQr"),tries=["upi-qr.png","upi-qr.jpg"];let ti=0;
+qr.onload=()=>{qr.style.display="block";$("qrNote").style.display="block"};
+qr.onerror=()=>{ti++;if(ti<tries.length)qr.src=tries[ti];else{qr.style.display="none";$("qrNote").style.display="none"}};
+qr.src=tries[0];}
 
 let db,auth,storage;
 try{
@@ -269,7 +284,7 @@ $("pSave").onclick=async()=>{
 // ---- Featured payment (UPI) ----
 function openPay(id,title){
   payId=id;$("payTitle").textContent=title;$("txn").value="";$("payErr").textContent="";
-  $("upiLink").textContent="Pay "+rs(PRICE)+" with UPI";
+  $("copyUpi").textContent="Copy UPI ID";
   $("upiLink").href="upi://pay?pa="+UPI_ID+"&pn=Bazaar&am="+PRICE+"&cu=INR&tn="+encodeURIComponent("Featured listing");
   $("pay").showModal();
 }

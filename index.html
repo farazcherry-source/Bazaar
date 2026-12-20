@@ -53,6 +53,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <input id="q" type="search" placeholder="Search cars, phones, stays" aria-label="Search">
 </header>
 <div class="wrap">
+  <button class="btn gh" id="askBtn" style="margin:0 0 10px">Ask Bazaar: tell me what you need</button>
   <div class="chips" id="chips" role="group" aria-label="Category"></div>
   <div id="carFilters" style="display:none;margin:4px 0 6px">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
@@ -100,6 +101,14 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <button class="btn gh" id="authClose">Close</button>
 </dialog>
 
+<dialog id="ask">
+  <div style="font-size:22px;font-weight:700">Ask Bazaar</div>
+  <p class="note" style="margin:4px 0 0">Tell me what you need and I will search the listings for you.</p>
+  <div id="askLog" style="max-height:44vh;overflow:auto;margin:10px 0"></div>
+  <div style="display:flex;gap:6px"><input id="askIn" placeholder="e.g. Swift under 5 lakh" aria-label="Ask a question"><button class="btn" id="askGo" style="width:auto;margin:0">Ask</button></div>
+  <div id="askSug" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+  <button class="btn gh" id="askClose">Close</button>
+</dialog>
 <dialog id="det"><div id="detBody"></div><button class="btn gh" id="detClose">Close</button></dialog>
 
 <dialog id="pdlg">
@@ -384,6 +393,120 @@ $("revBody").onclick=async e=>{
     if(r)await updateDoc(doc(db,"listings",r.dataset.rj),{payTxn:""});
   }catch(err){$("status").textContent="Could not update. Check that your account is listed as an admin."}
 };
+// ---- Ask Bazaar (smart search assistant) ----
+const STOP=new Set("show me find i want need looking look for a an the in under below above over than less more lakh lakhs lac lacs k thousand rs rupees price budget car cars phone phones mobile mobiles room rooms stay stays second hand used old new newer after before since between and to or at near my please good best cheap with of around about upto up within max min from is are there any have you do which what can get buy sell suv sedan hatchback vehicle smartphone hotel lodge hostel pg night rent".split(" "));
+function parseQ(raw){
+  const q=" "+raw.toLowerCase().replace(/\bcity\b/g," ").replace(/,/g,"")+" ";
+  const r={cat:"",brand:"",phBrand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[]};
+  if(/\b(room|rooms|stay|stays|hotel|lodge|hostel|pg|night|rent)\b/.test(q))r.cat="Stays";
+  else if(/\b(phone|phones|mobile|mobiles|smartphone)\b/.test(q))r.cat="Phones";
+  else if(/\b(car|cars|suv|sedan|hatchback|vehicle)\b/.test(q))r.cat="Cars";
+  const cb=brandOf({title:q}),pb=phBrandOf({title:q});
+  if(r.cat!=="Phones"&&r.cat!=="Stays"&&cb!=="Other"){r.brand=cb;r.cat="Cars"}
+  else if(r.cat!=="Cars"&&r.cat!=="Stays"&&pb!=="Other"){r.phBrand=pb;r.cat="Phones"}
+  const yre=/(after|newer than|since|from|before|older than|till|until)?\s*\b(19[9]\d|20[0-3]\d)\b\s*(or newer|and above|onwards|or later|or older|and below)?/g;
+  for(const m of [...q.matchAll(yre)]){
+    const y=+m[2],pre=m[1]||"",post=m[3]||"";
+    if(/after|newer|since|from/.test(pre)||/newer|above|onwards|later/.test(post))r.ymin=y;
+    else if(/before|older|till|until/.test(pre)||/older|below/.test(post))r.ymax=y;
+    else{r.ymin=y;r.ymax=y}
+  }
+  const p=q.replace(yre," ");
+  const vals=[];
+  for(const m of [...p.matchAll(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|crore|thousand|k|l)?(?![a-z0-9])/g)]){
+    const ctx=p.slice(Math.max(0,m.index-16),m.index);
+    const op=/(under|below|less than|upto|up to|within|max|maximum|budget|upper|cheaper than)\s*(rs\.?|rupees)?\s*$/.test(ctx)?"max":/(above|over|more than|at least|atleast|min|minimum|starting|from)\s*(rs\.?|rupees)?\s*$/.test(ctx)?"min":/(around|about|approx|approximately|nearly)\s*(rs\.?|rupees)?\s*$/.test(ctx)?"near":/between\s*(rs\.?|rupees)?\s*$/.test(ctx)?"between":"";
+    vals.push({v:parseFloat(m[1]),u:m[2]||"",op});
+  }
+  for(let i=vals.length-2;i>=0;i--)if(!vals[i].u&&vals[i+1].u)vals[i].u=vals[i+1].u;
+  const amt=x=>{const v=x.v,u=x.u;if(/^(lakh|lac|l)/.test(u))return v*1e5;if(u==="crore")return v*1e7;if(u==="k"||u==="thousand")return v*1e3;if(v>=1000)return v;if(r.cat==="Cars")return v*1e5;if(r.cat==="Phones")return v*1e3;return v};
+  const use=vals.filter(x=>x.u||x.v>=1000||x.op);
+  if(use.length>=2&&use.every(x=>!x.op||x.op==="between")){const a=use.map(amt);r.min=Math.min(...a);r.max=Math.max(...a)}
+  else for(const x of use){const a=amt(x);if(x.op==="min")r.min=a;else if(x.op==="near"){r.min=a*.8;r.max=a*1.2}else r.max=a}
+  const qn=q.replace(/\s+/g,"");
+  const cities=[...new Set(listings.map(x=>(x.city||"").toLowerCase().replace(/\s+/g,"")).filter(c=>c.length>=4))];
+  r.city=cities.find(c=>qn.includes(c))||"";
+  r.tokens=p.replace(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|crore|thousand|k|l)?(?![a-z0-9])/g," ").replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(t=>t.length>=2&&!STOP.has(t)&&!/^\d+(\.\d+)?$/.test(t)&&!(r.city&&r.city.includes(t)));
+  return r;
+}
+function askFind(r,strict){
+  return listings.filter(x=>{
+    if(r.cat&&x.cat!==r.cat)return false;
+    if(r.brand&&brandOf(x)!==r.brand)return false;
+    if(r.phBrand&&phBrandOf(x)!==r.phBrand)return false;
+    if(!(x.price>=r.min&&x.price<=r.max))return false;
+    if(r.ymin||r.ymax<9999){const yr=yearOf(x);if(!yr||yr<r.ymin||yr>r.ymax)return false}
+    if(r.city&&!(x.city||"").toLowerCase().replace(/\s+/g,"").includes(r.city))return false;
+    if(strict){
+      const hay=((x.title||"")+" "+(x.meta||"")).toLowerCase();
+      for(const t of r.tokens){
+        if(hay.includes(t))continue;
+        const cb=brandOf({title:t}),pb=phBrandOf({title:t});
+        if((cb!=="Other"&&brandOf(x)===cb)||(pb!=="Other"&&phBrandOf(x)===pb))continue;
+        return false;
+      }
+    }
+    return true;
+  }).sort((a,b)=>(isFeat(b)-isFeat(a))||(a.price-b.price));
+}
+function descQ(r){
+  let s=((r.brand||r.phBrand||"")+" "+(r.cat==="Cars"?"cars":r.cat==="Phones"?"phones":r.cat==="Stays"?"stays":"listings")).trim();
+  if(r.min>0&&r.max<Infinity)s+=" between "+rs(Math.round(r.min))+" and "+rs(Math.round(r.max));
+  else if(r.max<Infinity)s+=" under "+rs(Math.round(r.max));
+  else if(r.min>0)s+=" above "+rs(Math.round(r.min));
+  if(r.ymin&&r.ymax<9999)s+=r.ymin===r.ymax?" from "+r.ymin:" from "+r.ymin+" to "+r.ymax;
+  else if(r.ymin)s+=" from "+r.ymin+" or newer";
+  else if(r.ymax<9999)s+=" from "+r.ymax+" or older";
+  if(r.city)s+=" in "+r.city;
+  return s;
+}
+function askReply(raw){
+  const t=raw.toLowerCase();
+  if(/\b(hi|hello|hey|help|namaste)\b/.test(t)&&t.length<25)return{text:"Hi! Tell me what you are looking for. For example: Swift under 5 lakh, Samsung phone below 20000, or a room in Karimnagar."};
+  if(/feature|promot|gold tag/.test(t))return{text:"A Featured listing costs "+rs(PRICE)+" for "+DAYS+" days and shows at the top with a gold tag. Tick Feature this listing when you post, then pay by UPI."};
+  if(/(how|where).*(sell|post|list)|want to sell|sell my|post my/.test(t))return{text:"To sell, sign in with Google and tap Sell or list. Add the details and a photo, and buyers will contact you on WhatsApp.",act:"sell"};
+  if(/\b(safe|safety|scam|fraud|cheat|trust)\b/.test(t))return{text:"Stay safe: meet in a public place, check the car's RC book, insurance and service papers, never pay an advance to a stranger, and test drive before you pay."};
+  const r=parseQ(raw);
+  if(!r.cat&&!r.tokens.length&&r.max===Infinity&&r.min===0&&!r.ymin&&r.ymax===9999&&!r.city)return{text:"I did not understand that. Try something like: Swift under 5 lakh, or Samsung phone below 20000."};
+  const hasFilter=!!(r.cat||r.city||r.max<Infinity||r.min>0||r.ymin||r.ymax<9999);
+  let res=askFind(r,true),note="";
+  if(!res.length&&r.tokens.length&&hasFilter){res=askFind(r,false);if(res.length)note=" I could not find an exact match, so these are the closest."}
+  if(!res.length)return{text:"I could not find any match for "+descQ(r)+" right now. Try a higher budget or fewer details, or check again later as new listings are added."};
+  return{text:"I found "+res.length+(res.length===1?" match":" matches")+" for "+descQ(r)+"."+note+" Tap one to see details.",items:res.slice(0,5)};
+}
+
+function askAdd(who,html){
+  const d=document.createElement("div");d.style.cssText="margin:6px 0;display:flex;justify-content:"+(who==="me"?"flex-end":"flex-start");
+  const b=document.createElement("div");b.style.cssText="max-width:90%;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:"+(who==="me"?"var(--pri)":"var(--bg)")+";color:"+(who==="me"?"#fff":"var(--ink)");
+  b.innerHTML=html;d.appendChild(b);$("askLog").appendChild(d);$("askLog").scrollTop=$("askLog").scrollHeight;
+}
+function askSend(raw){
+  raw=(raw||"").trim();if(!raw)return;
+  askAdd("me",esc(raw));$("askIn").value="";
+  const a=askReply(raw);let html=esc(a.text);
+  if(a.items)html+=a.items.map(x=>'<button class="btn gh" data-ask="'+esc(x.id)+'" style="text-align:left;margin-top:6px"><b>'+esc(x.title)+'</b><br>'+rs(x.price)+(x.cat==="Stays"?' / night':'')+' · '+esc(x.city)+'</button>').join("");
+  if(a.act==="sell")html+='<button class="btn" data-ask-sell="1">Sell or list now</button>';
+  askAdd("bot",html);
+}
+$("askBtn").onclick=()=>{
+  $("ask").showModal();
+  if(!$("askLog").children.length)askAdd("bot","Hi! Tell me what you are looking for, for example a car, phone or room with your budget.");
+  $("askIn").focus();
+};
+$("askClose").onclick=()=>$("ask").close();
+$("askGo").onclick=()=>askSend($("askIn").value);
+$("askIn").onkeydown=e=>{if(e.key==="Enter")askSend($("askIn").value)};
+$("askSug").innerHTML=["Swift under 5 lakh","Samsung phone below 20000","Cars after 2018","Room under 1500"].map(s=>'<button class="chip" data-s="'+esc(s)+'">'+esc(s)+'</button>').join("");
+$("askSug").onclick=e=>{const b=e.target.closest("[data-s]");if(b)askSend(b.dataset.s)};
+$("askLog").onclick=e=>{
+  if(e.target.closest("[data-ask-sell]")){$("ask").close();$("post").click();return}
+  const b=e.target.closest("[data-ask]");if(!b)return;
+  const x=listings.find(y=>y.id===b.dataset.ask);if(!x)return;
+  $("ask").close();cat="All";chips();$("q").value=x.title;render();
+  const it=document.querySelector('.item[data-id="'+CSS.escape(x.id)+'"]');if(it)it.click();
+  $("q").value="";render();
+};
+
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>

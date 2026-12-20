@@ -54,6 +54,18 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 </header>
 <div class="wrap">
   <div class="chips" id="chips" role="group" aria-label="Category"></div>
+  <div id="carFilters" style="display:none;margin:4px 0 6px">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+      <select id="fBudget" aria-label="Budget" style="font-size:14px;padding:8px 4px">
+        <option value="">Any budget</option><option value="0-300000">Under 3 lakh</option><option value="300000-500000">3 to 5 lakh</option><option value="500000-800000">5 to 8 lakh</option><option value="800000-1200000">8 to 12 lakh</option><option value="1200000-999999999">Above 12 lakh</option>
+      </select>
+      <select id="fBrand" aria-label="Brand" style="font-size:14px;padding:8px 4px"></select>
+      <select id="fYear" aria-label="Year" style="font-size:14px;padding:8px 4px">
+        <option value="">Any year</option><option value="2022-3000">2022 or newer</option><option value="2018-2021">2018 to 2021</option><option value="2014-2017">2014 to 2017</option><option value="2010-2013">2010 to 2013</option><option value="0-2009">Before 2010</option>
+      </select>
+    </div>
+    <button class="link" id="fClear" style="color:var(--pri);margin-top:6px;font-size:14px">Clear filters</button>
+  </div>
   <div class="bar"><span id="count"></span>
     <select id="sort" aria-label="Sort"><option value="feat">Featured first</option><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></div>
   <div id="list"></div>
@@ -85,6 +97,10 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <div style="font-size:22px;font-weight:700">Post a listing</div>
   <label for="pCat">Category</label><select id="pCat"><option>Cars</option><option>Phones</option><option>Stays</option></select>
   <label for="pTitle">Title</label><input id="pTitle" placeholder="2017 Hyundai i20 Sportz">
+  <div id="carFields" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div><label for="pBrand">Brand</label><select id="pBrand"></select></div>
+    <div><label for="pYear">Year</label><select id="pYear"></select></div>
+  </div>
   <label for="pPrice" id="pPriceL">Price</label><input id="pPrice" type="number" inputmode="numeric">
   <label for="pCity">City</label><input id="pCity" placeholder="Hyderabad">
   <label for="pWa">WhatsApp number with country code</label><input id="pWa" inputmode="numeric" placeholder="919999999999">
@@ -146,20 +162,44 @@ try{
 }catch(e){$("status").textContent="Firebase is not set up yet. See SETUP.md."}
 
 const imgOk=u=>typeof u==="string"&&(u.startsWith("https://")||u.startsWith("data:image/jpeg;base64,"));
+const BRANDS=["Maruti Suzuki","Hyundai","Tata","Mahindra","Honda","Toyota","Kia","Renault","Ford","Volkswagen","Skoda","MG","Nissan","Other"];
+const BR_KEYS=[["Maruti Suzuki",/maru[t]?hi|maruti|suzuki|swift|baleno|alto|wagon|dzire|ertiga|brezza|ciaz|celerio|ignis|s-presso|eeco/],["Hyundai",/hyundai|creta|i20|i10|venue|verna|santro|alcazar|aura/],["Tata",/\btata\b|nexon|harrier|punch|safari|altroz|tiago|tigor|indica|indigo/],["Mahindra",/mahindra|xuv|scorpio|thar|bolero|marazzo|kuv/],["Honda",/honda|\bcity\b|amaze|jazz|wr-v|brio/],["Toyota",/toyota|innova|fortuner|etios|glanza|corolla|yaris|hyryder/],["Kia",/\bkia\b|seltos|sonet|carens/],["Renault",/renault|kwid|duster|triber|kiger/],["Ford",/\bford\b|ecosport|figo|endeavour|aspire/],["Volkswagen",/volkswagen|\bvw\b|polo|vento|virtus|taigun/],["Skoda",/skoda|rapid|kushaq|slavia|octavia/],["MG",/\bmg\b|hector|astor/],["Nissan",/nissan|magnite|micra|sunny/]];
+function brandOf(x){if(x.brand)return x.brand;const t=(x.title||"").toLowerCase();for(const [b,r] of BR_KEYS)if(r.test(t))return b;return "Other"}
+function yearOf(x){if(x.year)return +x.year;const m=(x.title||"").match(/\b(19[89]\d|20[0-3]\d)\b/);return m?+m[1]:0}
+function carOk(x){
+  if(cat!=="Cars")return true;
+  const b=$("fBudget").value,br=$("fBrand").value,y=$("fYear").value;
+  if(b){const [lo,hi]=b.split("-").map(Number);if(!(x.price>=lo&&x.price<hi))return false}
+  if(br&&brandOf(x)!==br)return false;
+  if(y){const [lo,hi]=y.split("-").map(Number),yr=yearOf(x);if(!yr||yr<lo||yr>hi)return false}
+  return true;
+}
+function buildBrands(){
+  const sel=$("fBrand"),cur=sel.value,cnt={};
+  listings.filter(x=>x.cat==="Cars").forEach(x=>{const b=brandOf(x);cnt[b]=(cnt[b]||0)+1});
+  sel.innerHTML='<option value="">All brands</option>'+BRANDS.map(b=>'<option value="'+esc(b)+'">'+esc(b)+(cnt[b]?' ('+cnt[b]+')':'')+'</option>').join("");
+  sel.value=cur;
+}
 const isFeat=x=>(x.featuredUntil||0)>Date.now();
 function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join("")}
 function render(){
+  $("carFilters").style.display=cat==="Cars"?"block":"none";if(cat==="Cars")buildBrands();
   const q=$("q").value.toLowerCase().trim(),s=$("sort").value;
   let a=listings.filter(x=>cat==="Saved"?favs.includes(x.id):(cat==="All"||x.cat===cat))
-    .filter(x=>!q||(x.title+" "+x.city+" "+x.meta+" "+x.cat).toLowerCase().includes(q));
+    .filter(x=>!q||(x.title+" "+x.city+" "+x.meta+" "+x.cat).toLowerCase().includes(q))
+    .filter(carOk);
   a.sort((x,y)=>s==="lo"?x.price-y.price:s==="hi"?y.price-x.price:s==="new"?y.ts-x.ts:(isFeat(y)-isFeat(x))||(y.ts-x.ts));
   $("count").textContent=a.length+" listings";
   if(!a.length){$("list").innerHTML='<div class="empty">'+(cat==="Saved"?"Nothing saved yet. Tap the heart on a listing.":"No listings yet. Tap Sell or list to post the first one.")+'</div>';return}
-  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+esc(x.city)+'</div><div class="m">'+esc(x.meta)+'</div></div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
+  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+(x.cat==="Cars"?[yearOf(x)||"",brandOf(x)].filter(Boolean).join(" · ")+" · ":"")+esc(x.city)+'</div><div class="m">'+esc(x.meta)+'</div></div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
 }
 chips();render();
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.dataset.c;chips();render()};
 $("q").oninput=render;$("sort").onchange=render;
+["fBudget","fBrand","fYear"].forEach(i=>$(i).onchange=render);
+$("fClear").onclick=()=>{["fBudget","fBrand","fYear"].forEach(i=>$(i).value="");render()};
+$("pBrand").innerHTML='<option value="">Select brand</option>'+BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
+{const y=new Date().getFullYear();let o='<option value="">Select year</option>';for(let i=y;i>=1995;i--)o+='<option>'+i+'</option>';$("pYear").innerHTML=o}
 
 if(db){
   onSnapshot(query(collection(db,"listings"),orderBy("ts","desc"),limit(200)),snap=>{
@@ -258,10 +298,12 @@ function shrinkData(file){return new Promise((res,rej)=>{const r=new FileReader(
 // ---- Post a listing ----
 $("post").onclick=()=>{if(!user){$("authErr").textContent="Sign in or create an account to post.";$("auth").showModal();return}$("postErr").textContent="";$("pdlg").showModal()};
 $("pCancel").onclick=()=>$("pdlg").close();
-$("pCat").onchange=()=>{$("pPriceL").textContent=$("pCat").value==="Stays"?"Price per night":"Price"};
+$("pCat").onchange=()=>{$("pPriceL").textContent=$("pCat").value==="Stays"?"Price per night":"Price";$("carFields").style.display=$("pCat").value==="Cars"?"grid":"none"};
 $("pSave").onclick=async()=>{
   const t=$("pTitle").value.trim(),p=+$("pPrice").value;
   if(!t||!p){$("postErr").textContent="Enter a title and a price.";return}
+  const isCar=$("pCat").value==="Cars";
+  if(isCar&&(!$("pBrand").value||!$("pYear").value)){$("postErr").textContent="Choose the brand and year of the car.";return}
   const want=$("pFeat").checked;
   let photo="";
   const f=$("pPhoto").files[0];
@@ -275,8 +317,8 @@ $("pSave").onclick=async()=>{
     $("postErr").textContent="";
   }
   try{
-    const r=await addDoc(collection(db,"listings"),{photo,ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
-    ["pTitle","pPrice","pCity","pWa","pPhoto"].forEach(i=>$(i).value="");$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
+    const r=await addDoc(collection(db,"listings"),{photo,brand:isCar?$("pBrand").value:"",year:isCar?+$("pYear").value:0,ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
+    ["pTitle","pPrice","pCity","pWa","pPhoto","pBrand","pYear"].forEach(i=>$(i).value="");$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
     if(want)openPay(r.id,t);
   }catch(e){$("postErr").textContent="Could not post. Check your internet connection.";$("pSave").disabled=false}
 };

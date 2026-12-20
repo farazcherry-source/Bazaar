@@ -130,7 +130,7 @@ try{
   const app=initializeApp(FIREBASE_CONFIG);auth=getAuth(app);db=getFirestore(app);storage=getStorage(app);
 }catch(e){$("status").textContent="Firebase is not set up yet. See SETUP.md."}
 
-const imgOk=u=>typeof u==="string"&&u.startsWith("https://");
+const imgOk=u=>typeof u==="string"&&(u.startsWith("https://")||u.startsWith("data:image/jpeg;base64,"));
 const isFeat=x=>(x.featuredUntil||0)>Date.now();
 function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join("")}
 function render(){
@@ -238,6 +238,8 @@ $("verify").onclick=async()=>{
 // ---- Photos ----
 function shrink(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),"image/jpeg",.78)};im.src=r.result};r.readAsDataURL(file)})}
 
+function shrinkData(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);let d=c.toDataURL("image/jpeg",.65);if(d.length>200000)d=c.toDataURL("image/jpeg",.45);res(d)};im.src=r.result};r.readAsDataURL(file)})}
+
 // ---- Post a listing ----
 $("post").onclick=()=>{if(!user){$("authErr").textContent="Sign in or create an account to post.";$("auth").showModal();return}$("postErr").textContent="";$("pdlg").showModal()};
 $("pCancel").onclick=()=>$("pdlg").close();
@@ -252,8 +254,8 @@ $("pSave").onclick=async()=>{
   if(f){
     $("postErr").textContent="Uploading photo...";
     try{
-      const b=await shrink(f),rf=ref(storage,"listings/"+user.uid+"/"+Date.now()+".jpg");
-      await uploadBytes(rf,b,{contentType:"image/jpeg"});photo=await getDownloadURL(rf);
+      photo=await shrinkData(f);
+      if(photo.length>300000)throw new Error("too big");
     }catch(e){$("postErr").textContent="Could not upload the photo. Try another photo or post without one.";$("pSave").disabled=false;return}
     $("postErr").textContent="";
   }

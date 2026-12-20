@@ -289,7 +289,7 @@ $("revClose").onclick=()=>$("rev").close();
 $("revBody").onclick=async e=>{
   const a=e.target.closest("[data-ap]"),r=e.target.closest("[data-rj]");
   try{
-    if(a)await updateDoc(doc(db,"listings",a.dataset.ap),{featuredUntil:Date.now()+DAYS*864e5});
+    if(a){const x=listings.find(y=>y.id===a.dataset.ap);await updateDoc(doc(db,"listings",a.dataset.ap),{featuredUntil:Date.now()+DAYS*864e5,paidTxn:x?x.payTxn:"",payTxn:""})}
     if(r)await updateDoc(doc(db,"listings",r.dataset.rj),{payTxn:""});
   }catch(err){$("status").textContent="Could not update. Check that your account is listed as an admin."}
 };

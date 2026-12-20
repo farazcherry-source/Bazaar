@@ -69,6 +69,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <button class="btn" id="sendCode">Send code by SMS</button>
   <div id="codeBox" style="display:none"><label for="otp">6-digit code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code"><button class="btn alt" id="verify">Verify and sign in</button></div>
   <div id="recaptcha"></div>
+  <button class="btn gh" id="googleBtn">Continue with Google</button>
   <p class="note" style="margin-top:18px">Or use email</p>
   <label for="em">Email</label><input id="em" type="email" autocomplete="email">
   <label for="pw">Password (6+ characters)</label><input id="pw" type="password" autocomplete="current-password">
@@ -107,7 +108,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,RecaptchaVerifier,signInWithPhoneNumber,PhoneAuthProvider,signInWithCredential} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,RecaptchaVerifier,signInWithPhoneNumber,PhoneAuthProvider,signInWithCredential,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,addDoc,doc,getDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getStorage,ref,uploadBytes,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 import {FIREBASE_CONFIG,UPI_ID,PRICE,DAYS} from "./config.js";
@@ -187,8 +188,8 @@ function authErr(e){const c=(e&&e.code)||"";
   const m=c.includes("operation-not-allowed")?"This sign-in method is not turned on in Firebase.":
   c.includes("unauthorized-domain")?"This website address is not allowed in Firebase yet.":
   c.includes("captcha")||c.includes("app-credential")?"The security check failed. Refresh the page and try again.":
-  c.includes("billing")?"Firebase needs billing for real SMS. Use the test number.":
-  c.includes("quota")?"Too many SMS today. Try the test number.":
+  c.includes("popup-closed")?"The sign-in window was closed. Try again.":c.includes("popup-blocked")?"Your browser blocked the sign-in window. Allow pop-ups and try again.":c.includes("billing")?"SMS codes are not available right now. Please use Google or email instead.":
+  c.includes("quota")?"Too many SMS codes today. Please use Google or email instead.":
   c.includes("too-many")?"Too many tries. Wait a while and try again.":
   c.includes("email-already")?"This email already has an account. Tap Sign in.":
   c.includes("weak")?"Use a password with 6 or more characters.":
@@ -198,6 +199,7 @@ function authErr(e){const c=(e&&e.code)||"";
   return m+(c?" ("+c+")":"")}
 $("authBtn").onclick=()=>{if(user){signOut(auth)}else{$("authErr").textContent="";$("auth").showModal()}};
 $("authClose").onclick=()=>$("auth").close();
+$("googleBtn").onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider());$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
 $("signin").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
 $("signup").onclick=async()=>{try{await createUserWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
 

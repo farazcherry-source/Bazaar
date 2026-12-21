@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Bazaar</title>
+<title>Cars Bazaar</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2352e8">
 <link rel="manifest" href="manifest.webmanifest">
@@ -51,8 +51,8 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 </head>
 <body>
 <header>
-  <div class="hrow"><div class="logo">Baz<b>aar</b></div><button class="link" id="authBtn">Sign in</button></div>
-  <input id="q" type="search" placeholder="Search cars, phones, stays" aria-label="Search">
+  <div class="hrow"><div class="logo">Cars <b>Bazaar</b></div><button class="link" id="authBtn">Sign in</button></div>
+  <input id="q" type="search" placeholder="Search cars by model, brand or city" aria-label="Search">
 </header>
 <div class="wrap">
   <button class="btn gh" id="askBtn" style="margin:0 0 10px">Ask Bazaar: tell me what you need</button>
@@ -72,15 +72,6 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
       <select id="fTrans" aria-label="Gearbox" style="font-size:14px;padding:8px 4px"><option value="">Any gearbox</option><option>Manual</option><option>Automatic</option></select>
     </div>
     <button class="link" id="fClear" style="color:var(--pri);margin-top:6px;font-size:14px">Clear filters</button>
-  </div>
-  <div id="phoneFilters" style="display:none;margin:4px 0 6px">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-      <select id="pfBudget" aria-label="Budget" style="font-size:14px;padding:8px 4px">
-        <option value="">Any budget</option><option value="0-5000">Under Rs 5,000</option><option value="5000-10000">Rs 5,000 to 10,000</option><option value="10000-20000">Rs 10,000 to 20,000</option><option value="20000-35000">Rs 20,000 to 35,000</option><option value="35000-999999999">Above Rs 35,000</option>
-      </select>
-      <select id="pfBrand" aria-label="Brand" style="font-size:14px;padding:8px 4px"></select>
-    </div>
-    <button class="link" id="pfClear" style="color:var(--pri);margin-top:6px;font-size:14px">Clear filters</button>
   </div>
   <div class="bar"><span><span id="count"></span> <label style="margin-left:8px;color:var(--ink)"><input type="checkbox" id="vOnly" style="width:auto"> Verified only</label></span>
     <select id="sort" aria-label="Sort"><option value="feat">Featured first</option><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></div>
@@ -128,7 +119,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 
 <dialog id="pdlg">
   <div style="font-size:22px;font-weight:700">Post a listing</div>
-  <label for="pCat">Category</label><select id="pCat"><option>Cars</option><option>Phones</option><option>Stays</option></select>
+  <label>Category</label><div class="note">Cars only</div><input id="pCat" type="hidden" value="Cars">
   <label for="pTitle">Title</label><input id="pTitle" placeholder="2017 Hyundai i20 Sportz">
   <div id="carFields" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <div><label for="pBrand">Brand</label><select id="pBrand"></select></div>
@@ -139,7 +130,6 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
     <div><label for="pOwners">Owners</label><select id="pOwners"><option value="">Select</option><option>1st owner</option><option>2nd owner</option><option>3rd owner</option><option>4th owner or more</option></select></div>
     <div style="grid-column:1/-1"><label for="pRto">Registration (RTO), optional</label><input id="pRto" placeholder="TS02" maxlength="4" style="text-transform:uppercase"></div>
   </div>
-  <div id="phoneFields" style="display:none"><label for="pPBrand">Brand</label><select id="pPBrand"></select></div>
   <label for="pPrice" id="pPriceL">Price</label><input id="pPrice" type="number" inputmode="numeric">
   <label for="pCity">City</label><input id="pCity" placeholder="Hyderabad">
   <label for="pWa">WhatsApp number with country code</label><input id="pWa" inputmode="numeric" placeholder="919999999999">
@@ -181,8 +171,8 @@ import {FIREBASE_CONFIG,UPI_ID,PRICE,DAYS} from "./config.js";
 const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rs=n=>"Rs "+Number(n).toLocaleString("en-IN");
-const CATS=["All","Cars","Phones","Stays","Saved"],ICON={Cars:"🚗",Phones:"📱",Stays:"🏨"},COL={Cars:"#dbe6ff",Phones:"#e3f6e8",Stays:"#fff0d6"};
-let listings=[],cat="All",user=null,isAdmin=false,payId=null,favs=[],verified=new Set(),assured=new Set(),assuranceText="";
+const CATS=["All Cars","Saved"],ICON={Cars:"🚗"},COL={Cars:"#dbe6ff"};
+let listings=[],cat="All Cars",user=null,isAdmin=false,payId=null,favs=[],verified=new Set(),assured=new Set(),assuranceText="";
 try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
 
@@ -208,7 +198,7 @@ const BR_KEYS=[["Maruti Suzuki",/maru[t]?hi|maruti|suzuki|swift|baleno|alto|wago
 function brandOf(x){if(x.brand)return x.brand;const t=(x.title||"").toLowerCase();for(const [b,r] of BR_KEYS)if(r.test(t))return b;return "Other"}
 function yearOf(x){if(x.year)return +x.year;const m=(x.title||"").match(/\b(19[89]\d|20[0-3]\d)\b/);return m?+m[1]:0}
 function carOk(x){
-  if(cat!=="Cars")return true;
+  if(cat!=="All Cars"&&cat!=="Cars")return true;
   const b=$("fBudget").value,br=$("fBrand").value,y=$("fYear").value;
   if(b){const [lo,hi]=b.split("-").map(Number);if(!(x.price>=lo&&x.price<hi))return false}
   if(br&&brandOf(x)!==br)return false;
@@ -223,22 +213,6 @@ function buildBrands(){
   sel.innerHTML='<option value="">All brands</option>'+BRANDS.map(b=>'<option value="'+esc(b)+'">'+esc(b)+(cnt[b]?' ('+cnt[b]+')':'')+'</option>').join("");
   sel.value=cur;
 }
-const PH_BRANDS=["Apple","Samsung","OnePlus","Xiaomi / Redmi / Poco","Realme","Vivo / iQOO","Oppo","Google Pixel","Motorola","Nothing","Other"];
-const PH_KEYS=[["Apple",/iphone|apple|ipad/],["Samsung",/samsung|galaxy/],["OnePlus",/oneplus|one plus|nord/],["Xiaomi / Redmi / Poco",/xiaomi|redmi|poco|\bmi\b/],["Realme",/realme|narzo/],["Vivo / iQOO",/\bvivo\b|iqoo/],["Oppo",/oppo|reno/],["Google Pixel",/pixel|google/],["Motorola",/motorola|\bmoto\b/],["Nothing",/nothing phone|\bnothing\b|cmf/]];
-function phBrandOf(x){if(x.brand)return x.brand;const t=(x.title||"").toLowerCase();for(const [b,r] of PH_KEYS)if(r.test(t))return b;return "Other"}
-function phoneOk(x){
-  if(cat!=="Phones")return true;
-  const b=$("pfBudget").value,br=$("pfBrand").value;
-  if(b){const [lo,hi]=b.split("-").map(Number);if(!(x.price>=lo&&x.price<hi))return false}
-  if(br&&phBrandOf(x)!==br)return false;
-  return true;
-}
-function buildPhoneBrands(){
-  const sel=$("pfBrand"),cur=sel.value,cnt={};
-  listings.filter(x=>x.cat==="Phones").forEach(x=>{const b=phBrandOf(x);cnt[b]=(cnt[b]||0)+1});
-  sel.innerHTML='<option value="">All brands</option>'+PH_BRANDS.map(b=>'<option value="'+esc(b)+'">'+esc(b)+(cnt[b]?' ('+cnt[b]+')':'')+'</option>').join("");
-  sel.value=cur;
-}
 const EMI_RATE=11,EMI_MONTHS=60,EMI_DOWN=0.2;
 const lakh=n=>n>=100000?"Rs "+String(+(n/1e5).toFixed(2))+" Lakh":rs(n);
 const priceTxt=x=>x.cat==="Cars"?lakh(x.price):rs(x.price);
@@ -249,12 +223,11 @@ const isAssured=x=>!!assuranceText.trim()&&assured.has(x.id);
 const isFeat=x=>(x.featuredUntil||0)>Date.now();
 function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join("")}
 function render(){
-  $("carFilters").style.display=cat==="Cars"?"block":"none";if(cat==="Cars")buildBrands();
-  $("phoneFilters").style.display=cat==="Phones"?"block":"none";if(cat==="Phones")buildPhoneBrands();
+  $("carFilters").style.display=cat==="All Cars"?"block":"none";if(cat==="All Cars")buildBrands();
   const q=$("q").value.toLowerCase().trim(),s=$("sort").value;
-  let a=listings.filter(x=>cat==="Saved"?favs.includes(x.id):(cat==="All"||x.cat===cat))
+  let a=listings.filter(x=>x.cat==="Cars"&&(cat==="Saved"?favs.includes(x.id):true))
     .filter(x=>!q||(x.title+" "+x.city+" "+x.meta+" "+x.cat).toLowerCase().includes(q))
-    .filter(x=>carOk(x)&&phoneOk(x))
+    .filter(x=>carOk(x))
     .filter(x=>!$("vOnly").checked||verified.has(x.ownerId));
   a.sort((x,y)=>s==="lo"?x.price-y.price:s==="hi"?y.price-x.price:s==="new"?y.ts-x.ts:(isFeat(y)-isFeat(x))||(y.ts-x.ts));
   $("count").textContent=a.length+" listings";
@@ -296,7 +269,7 @@ $("list").onclick=e=>{
   if(h){const i=favs.indexOf(h.dataset.h);i>-1?favs.splice(i,1):favs.push(h.dataset.h);saveFavs();render();return}
   const b=e.target.closest(".item");if(!b)return;
   const x=listings.find(y=>y.id===b.dataset.id);if(!x)return;
-  const msg="Hi, I saw your listing on Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
+  const msg="Hi, I saw your car on Cars Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
   const mine=user&&x.ownerId===user.uid;
   $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+(x.cat==="Cars"&&carTags(x).length?'<div>'+pills(carTags(x))+'</div>':'')+(x.cat==="Cars"&&x.price>=100000?'<p class="m" style="margin-top:8px">Estimated EMI: about <b>'+rs(emiOf(x.price))+'/month</b> for '+(EMI_MONTHS/12)+' years with '+Math.round(EMI_DOWN*100)+'% down payment at '+EMI_RATE+'% a year. This is only an estimate, not a loan offer. Your lender sets the real rate.</p>':'')+
     (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+(isAssured(x)?'<p class="m"><b style="color:#7c3aed">★ Assured by Bazaar</b> · <button class="link" id="termsBtn" style="color:var(--pri);font-size:inherit">See terms</button></p>':'')+'<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
@@ -387,15 +360,13 @@ function shrinkData(file,max=640,q=.65,cap=200000){return new Promise((res,rej)=
 // ---- Post a listing ----
 $("post").onclick=()=>{if(!user){$("authErr").textContent="Sign in or create an account to post.";$("auth").showModal();return}$("postErr").textContent="";$("pdlg").showModal()};
 $("pCancel").onclick=()=>$("pdlg").close();
-$("pCat").onchange=()=>{$("pPriceL").textContent=$("pCat").value==="Stays"?"Price per night":"Price";$("carFields").style.display=$("pCat").value==="Cars"?"grid":"none";$("phoneFields").style.display=$("pCat").value==="Phones"?"block":"none"};
+$("pPriceL").textContent="Price";$("carFields").style.display="grid";
 $("pSave").onclick=async()=>{
   const t=$("pTitle").value.trim(),p=+$("pPrice").value;
   if(!t||!p){$("postErr").textContent="Enter a title and a price.";return}
-  const isCar=$("pCat").value==="Cars";
+  const isCar=true;
   if(isCar&&(!$("pBrand").value||!$("pYear").value||!$("pFuel").value||!$("pTrans").value||!$("pOwners").value||!(+$("pKm").value>0))){$("postErr").textContent="For cars, fill brand, year, km driven, fuel, gearbox and owners.";return}
   if(isCar&&$("pRto").value.trim()&&!/^[A-Za-z]{2}\d{1,2}$/.test($("pRto").value.trim())){$("postErr").textContent="Registration should look like TS02.";return}
-  const isPhone=$("pCat").value==="Phones";
-  if(isPhone&&!$("pPBrand").value){$("postErr").textContent="Choose the phone brand.";return}
   const files=[...$("pPhoto").files];
   if(files.length<MIN_PHOTOS||files.length>MAX_PHOTOS){$("postErr").textContent="Please add "+MIN_PHOTOS+" to "+MAX_PHOTOS+" photos.";return}
   const want=$("pFeat").checked;
@@ -408,12 +379,12 @@ $("pSave").onclick=async()=>{
     $("postErr").textContent="";
   }catch(e){$("postErr").textContent="Could not read one of the photos. Try other photos.";$("pSave").disabled=false;return}
   try{
-    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:isCar?$("pBrand").value:isPhone?$("pPBrand").value:"",year:isCar?+$("pYear").value:0,km:isCar?+$("pKm").value:0,fuel:isCar?$("pFuel").value:"",trans:isCar?$("pTrans").value:"",owners:isCar?$("pOwners").value:"",rto:isCar?$("pRto").value.trim().toUpperCase():"",ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
+    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:$("pBrand").value,year:isCar?+$("pYear").value:0,km:isCar?+$("pKm").value:0,fuel:isCar?$("pFuel").value:"",trans:isCar?$("pTrans").value:"",owners:isCar?$("pOwners").value:"",rto:isCar?$("pRto").value.trim().toUpperCase():"",ownerId:user.uid,cat:"Cars",title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Cars Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
     let bad=0;
     for(let i=0;i<fulls.length;i++){$("postErr").textContent="Uploading photo "+(i+1)+" of "+fulls.length+"...";try{await setDoc(doc(db,"listings",r.id,"photos","p"+i),{data:fulls[i],i})}catch(e){bad++}}
     $("postErr").textContent="";
     if(bad)$("status").textContent="Some photos did not upload. Open your listing, delete it and post again.";
-    ["pTitle","pPrice","pCity","pWa","pPhoto","pBrand","pYear","pPBrand","pKm","pFuel","pTrans","pOwners","pRto"].forEach(i=>$(i).value="");$("pCount").textContent="";$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
+    ["pTitle","pPrice","pCity","pWa","pPhoto","pBrand","pYear","pKm","pFuel","pTrans","pOwners","pRto"].forEach(i=>$(i).value="");$("pCount").textContent="";$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
     if(want)openPay(r.id,t);
   }catch(e){$("postErr").textContent="Could not post. Check your internet connection.";$("pSave").disabled=false}
 };
@@ -451,7 +422,7 @@ $("revBody").onclick=async e=>{
 const STOP=new Set("show me find i want need looking look for a an the in under below above over than less more lakh lakhs lac lacs k thousand rs rupees price budget car cars phone phones mobile mobiles room rooms stay stays second hand used old new newer after before since between and to or at near my please good best cheap with of around about upto up within max min from is are there any have you do which what can get buy sell suv sedan hatchback vehicle smartphone hotel lodge hostel pg night rent verified assured petrol diesel cng electric automatic auto manual".split(" "));
 function parseQ(raw){
   const q=" "+raw.toLowerCase().replace(/\bcity\b/g," ").replace(/,/g,"")+" ";
-  const r={cat:"",brand:"",phBrand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[],verified:/\bverified\b/.test(q),assured:/\bassured\b/.test(q),fuel:(q.match(/\b(petrol|diesel|cng|electric)\b/)||[])[1]||"",trans:/\b(automatic|auto)\b/.test(q)?"Automatic":/\bmanual\b/.test(q)?"Manual":""};
+  const r={cat:"Cars",brand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[],verified:/\bverified\b/.test(q),assured:/\bassured\b/.test(q),fuel:(q.match(/\b(petrol|diesel|cng|electric)\b/)||[])[1]||"",trans:/\b(automatic|auto)\b/.test(q)?"Automatic":/\bmanual\b/.test(q)?"Manual":""};
   if(/\b(room|rooms|stay|stays|hotel|lodge|hostel|pg|night|rent)\b/.test(q))r.cat="Stays";
   else if(/\b(phone|phones|mobile|mobiles|smartphone)\b/.test(q))r.cat="Phones";
   else if(/\b(car|cars|suv|sedan|hatchback|vehicle)\b/.test(q))r.cat="Cars";
@@ -474,7 +445,7 @@ function parseQ(raw){
     vals.push({v:parseFloat(m[1]),u:m[2]||"",op});
   }
   for(let i=vals.length-2;i>=0;i--)if(!vals[i].u&&vals[i+1].u)vals[i].u=vals[i+1].u;
-  const amt=x=>{const v=x.v,u=x.u;if(/^(lakh|lac|l)/.test(u))return v*1e5;if(u==="crore")return v*1e7;if(u==="k"||u==="thousand")return v*1e3;if(v>=1000)return v;if(r.cat==="Cars")return v*1e5;if(r.cat==="Phones")return v*1e3;return v};
+  const amt=x=>{const v=x.v,u=x.u;if(/^(lakh|lac|l)/.test(u))return v*1e5;if(u==="crore")return v*1e7;if(u==="k"||u==="thousand")return v*1e3;if(v>=1000)return v;return v*1e5};
   const use=vals.filter(x=>x.u||x.v>=1000||x.op);
   if(use.length>=2&&use.every(x=>!x.op||x.op==="between")){const a=use.map(amt);r.min=Math.min(...a);r.max=Math.max(...a)}
   else for(const x of use){const a=amt(x);if(x.op==="min")r.min=a;else if(x.op==="near"){r.min=a*.8;r.max=a*1.2}else r.max=a}
@@ -488,7 +459,7 @@ function askFind(r,strict){
   return listings.filter(x=>{
     if(r.cat&&x.cat!==r.cat)return false;
     if(r.brand&&brandOf(x)!==r.brand)return false;
-    if(r.phBrand&&phBrandOf(x)!==r.phBrand)return false;
+    
     if(r.verified&&!verified.has(x.ownerId))return false;
     if(r.assured&&!isAssured(x))return false;
     if(r.fuel&&!(x.fuel||"").toLowerCase().includes(r.fuel))return false;
@@ -509,7 +480,7 @@ function askFind(r,strict){
   }).sort((a,b)=>(isFeat(b)-isFeat(a))||(a.price-b.price));
 }
 function descQ(r){
-  let s=((r.assured?"assured ":"")+(r.fuel?r.fuel+" ":"")+(r.trans?r.trans.toLowerCase()+" ":"")+(r.verified?"verified ":"")+(r.brand||r.phBrand||"")+" "+(r.cat==="Cars"?"cars":r.cat==="Phones"?"phones":r.cat==="Stays"?"stays":"listings")).trim();
+  let s=((r.assured?"assured ":"")+(r.fuel?r.fuel+" ":"")+(r.trans?r.trans.toLowerCase()+" ":"")+(r.verified?"verified ":"")+(r.brand||"")+" cars").trim();
   if(r.min>0&&r.max<Infinity)s+=" between "+rs(Math.round(r.min))+" and "+rs(Math.round(r.max));
   else if(r.max<Infinity)s+=" under "+rs(Math.round(r.max));
   else if(r.min>0)s+=" above "+rs(Math.round(r.min));

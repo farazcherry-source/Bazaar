@@ -286,11 +286,8 @@ chips();render();
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.dataset.c;chips();render()};
 $("q").oninput=render;$("sort").onchange=render;
 ["fBudget","fBrand","fYear","fFuel","fTrans"].forEach(i=>$(i).onchange=render);
-["pfBudget","pfBrand"].forEach(i=>$(i).onchange=render);
 $("vOnly").onchange=render;
 $("pPhoto").onchange=()=>{const n=$("pPhoto").files.length;$("pCount").textContent=n?n+" photo"+(n===1?"":"s")+" selected":""};
-$("pfClear").onclick=()=>{["pfBudget","pfBrand"].forEach(i=>$(i).value="");render()};
-$("pPBrand").innerHTML='<option value="">Select brand</option>'+PH_BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
 $("fClear").onclick=()=>{["fBudget","fBrand","fYear","fFuel","fTrans"].forEach(i=>$(i).value="");render()};
 $("pBrand").innerHTML='<option value="">Select brand</option>'+BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
 {const y=new Date().getFullYear();let o='<option value="">Select year</option>';for(let i=y;i>=1995;i--)o+='<option>'+i+'</option>';$("pYear").innerHTML=o}

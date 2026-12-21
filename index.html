@@ -52,6 +52,11 @@ dialog{width:min(540px,94vw);max-height:92vh;overflow:auto;border:0;border-radiu
 dialog::backdrop{background:rgba(0,0,0,.55)}
 label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 .big{overflow:hidden;font-size:34px;text-align:center;padding:26px;border-radius:8px;margin-bottom:10px}
+.car-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.car-fact{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.car-fact strong{display:block;font-size:12px;color:var(--mute);font-weight:500;margin-bottom:3px}
+.car-fact span{font-weight:700}
+.detail-note{background:var(--bg);border-left:3px solid var(--hl);padding:10px;border-radius:5px;font-size:13px;color:var(--mute);margin:12px 0}
 .chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px;border:1px dashed var(--hl);border-radius:6px}
 .chk input{width:auto;margin-top:3px}
 .empty{text-align:center;color:var(--mute);padding:34px 10px}
@@ -289,7 +294,7 @@ $("list").onclick=e=>{
   const x=listings.find(y=>y.id===b.dataset.id);if(!x)return;
   const msg="Hi, I saw your car on Cars Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
   const mine=user&&x.ownerId===user.uid;
-  $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+(x.cat==="Cars"&&carTags(x).length?'<div>'+pills(carTags(x))+'</div>':'')+(x.cat==="Cars"&&x.price>=100000?'<p class="m" style="margin-top:8px">Estimated EMI: about <b>'+rs(emiOf(x.price))+'/month</b> for '+(EMI_MONTHS/12)+' years with '+Math.round(EMI_DOWN*100)+'% down payment at '+EMI_RATE+'% a year. This is only an estimate, not a loan offer. Your lender sets the real rate.</p>':'')+
+  $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+(x.cat==="Cars"?'<h3 style="margin:16px 0 6px">Car details</h3><div class="car-facts">'+[['Brand',brandOf(x)],['Year',yearOf(x)||"Not provided"],['Kilometres driven',x.km?Number(x.km).toLocaleString("en-IN")+" km":"Not provided"],['Fuel',x.fuel||"Not provided"],['Transmission',x.trans||"Not provided"],['Ownership',x.owners||"Not provided"],['Registration area',x.rto||"Not provided"]].map(v=>'<div class="car-fact"><strong>'+esc(v[0])+'</strong><span>'+esc(v[1])+'</span></div>').join("")+'</div><p class="detail-note">Before buying, check the original RC, insurance, service history and vehicle condition. Confirm the details with the seller.</p>':'')+(x.cat==="Cars"&&x.price>=100000?'<p class="m" style="margin-top:8px">Estimated EMI: about <b>'+rs(emiOf(x.price))+'/month</b> for '+(EMI_MONTHS/12)+' years with '+Math.round(EMI_DOWN*100)+'% down payment at '+EMI_RATE+'% a year. This is only an estimate, not a loan offer. Your lender sets the real rate.</p>':'')+
     (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+(isAssured(x)?'<p class="m"><b style="color:#7c3aed">★ Assured by Bazaar</b> · <button class="link" id="termsBtn" style="color:var(--pri);font-size:inherit">See terms</button></p>':'')+'<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
     (mine&&!isFeat(x)&&!x.payTxn?'<button class="btn" id="featBtn">Feature this listing</button>':'')+
     (mine&&x.payTxn&&!isFeat(x)?'<p class="note">Payment submitted. Waiting for approval.</p>':'')+
@@ -313,7 +318,7 @@ $("list").onclick=e=>{
     const imgs=s.docs.map(d=>d.data()).sort((a,b)=>a.i-b.i).map(d=>d.data).filter(imgOk);
     if(!bb0||!imgs.length||!bb0.isConnected)return;
     bb0.style.padding="0";bb0.style.background="none";
-    bb0.innerHTML='<div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory">'+imgs.map(u=>'<img src="'+esc(u)+'" alt="" style="flex:0 0 100%;width:100%;height:260px;object-fit:cover;scroll-snap-align:center">').join("")+'</div><div class="m" style="font-size:13px;padding:4px 0;text-align:center">Swipe to see all '+imgs.length+' photos</div>';
+    bb0.innerHTML='<div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:6px">'+imgs.map((u,i)=>'<img src="'+esc(u)+'" alt="Car photo '+(i+1)+' of '+imgs.length+'" style="flex:0 0 100%;width:100%;height:260px;object-fit:cover;scroll-snap-align:center;border-radius:7px">').join("")+'</div><div class="m" style="font-size:13px;padding:6px 0;text-align:center">Swipe to view photos · '+imgs.length+' photos</div>';
   }).catch(()=>{})}
 };
 $("detClose").onclick=()=>$("det").close();

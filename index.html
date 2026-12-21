@@ -410,7 +410,7 @@ $("saveEdit").onclick=async()=>{
   try{
     await updateDoc(doc(db,"listings",x.id),{title,price,brand:$("eBrand").value,year:Number($("eYear").value),km,fuel:$("eFuel").value,trans:$("eTrans").value,owners:$("eOwners").value,rto,city:$("eCity").value.trim()||"Your city",updatedAt:Date.now()});
     $("sellerEdit").close();showSellerListings();
-  }catch(err){$("editErr").textContent="Could not save. Firebase may need permission to update your own listings."}
+  }catch(err){console.error("Cars Bazaar listing update failed:",err);$("editErr").textContent="Could not save ("+((err&&err.code)||"unknown")+"). Please send this error code to support."}
   $("saveEdit").disabled=false;
 };
 

@@ -66,7 +66,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 </head>
 <body>
 <header>
-  <div class="hrow"><div class="logo">Cars <b>Bazaar</b></div><button class="link" id="authBtn">Sign in</button></div>
+  <div class="hrow"><div class="logo">Cars <b>Bazaar</b></div><div style="display:flex;gap:10px;align-items:center"><button class="link" id="myListingsBtn" style="display:none">My listings</button><button class="link" id="authBtn">Sign in</button></div></div>
   <input id="q" type="search" placeholder="Search cars by model, brand or city" aria-label="Search">
 </header>
 <div class="wrap">
@@ -134,6 +134,30 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <button class="btn" id="teSave">Save terms</button><button class="btn gh" id="teCancel">Cancel</button>
 </dialog>
 <dialog id="det"><div id="detBody"></div><button class="btn gh" id="detClose">Close</button></dialog>
+<dialog id="sellerDash">
+  <div style="font-size:22px;font-weight:700">My car listings</div>
+  <p class="note">Manage the cars posted from your account. Sold cars will no longer appear in public search.</p>
+  <div id="sellerList"></div>
+  <button class="btn gh" id="sellerClose">Close</button>
+</dialog>
+<dialog id="sellerEdit">
+  <div style="font-size:22px;font-weight:700">Edit car listing</div>
+  <label for="eTitle">Car title</label><input id="eTitle">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div><label for="eBrand">Brand</label><select id="eBrand"></select></div>
+    <div><label for="eYear">Year</label><select id="eYear"></select></div>
+    <div><label for="eKm">Kilometres driven</label><input id="eKm" type="number" inputmode="numeric"></div>
+    <div><label for="ePrice">Asking price (₹)</label><input id="ePrice" type="number" inputmode="numeric"></div>
+    <div><label for="eFuel">Fuel</label><select id="eFuel"><option>Petrol</option><option>Diesel</option><option>CNG</option><option>Electric</option></select></div>
+    <div><label for="eTrans">Gearbox</label><select id="eTrans"><option>Manual</option><option>Automatic</option></select></div>
+    <div><label for="eOwners">Owners</label><select id="eOwners"><option>1st owner</option><option>2nd owner</option><option>3rd owner</option><option>4th owner or more</option></select></div>
+    <div><label for="eRto">Registration (RTO)</label><input id="eRto" maxlength="4" placeholder="TS02"></div>
+  </div>
+  <label for="eCity">City</label><input id="eCity">
+  <div class="err" id="editErr" role="alert"></div>
+  <button class="btn" id="saveEdit">Save changes</button>
+  <button class="btn gh" id="cancelEdit">Cancel</button>
+</dialog>
 
 <dialog id="pdlg">
   <div style="font-size:22px;font-weight:700">Post a listing</div>
@@ -191,6 +215,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const rs=n=>"Rs "+Number(n).toLocaleString("en-IN");
 const CATS=["All Cars","Saved"],ICON={Cars:"🚗"},COL={Cars:"#dbe6ff"};
 let listings=[],cat="All Cars",user=null,isAdmin=false,payId=null,favs=[],verified=new Set(),assured=new Set(),assuranceText="";
+let editingListingId=null;
 try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
 
@@ -248,7 +273,7 @@ function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="
 function render(){
   $("carFilters").style.display=cat==="All Cars"?"block":"none";if(cat==="All Cars")buildBrands();
   const q=$("q").value.toLowerCase().trim(),s=$("sort").value;
-  let a=listings.filter(x=>x.cat==="Cars"&&(cat==="Saved"?favs.includes(x.id):true))
+  let a=listings.filter(x=>x.cat==="Cars"&&x.status!=="sold"&&(cat==="Saved"?favs.includes(x.id):true))
     .filter(x=>!q||(x.title+" "+x.city+" "+x.meta+" "+x.cat).toLowerCase().includes(q))
     .filter(x=>carOk(x))
     .filter(x=>!$("vOnly").checked||verified.has(x.ownerId));
@@ -279,7 +304,7 @@ if(db){
     $("status").textContent="";render();if($("rev").open)reviewList();
   },()=>{$("status").textContent="Could not load listings. Check your internet connection and the Firebase setup."});
   onAuthStateChanged(auth,async u=>{
-    user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("review").style.display="none";$("termsEdit").style.display="none";
+    user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("myListingsBtn").style.display=u?"inline-block":"none";$("review").style.display="none";$("termsEdit").style.display="none";
     if(u){let why="";try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin){$("review").style.display="block";$("termsEdit").style.display="block"}}catch(e){why=" Error: "+((e&&e.code)||"unknown")+"."}
       $("who").textContent="Signed in as "+(u.email||u.phoneNumber||"unknown")+". Admin: "+(isAdmin?"yes":"no")+"."+why+" Your ID: "+u.uid}
     else $("who").textContent="";
@@ -322,6 +347,58 @@ $("list").onclick=e=>{
   }).catch(()=>{})}
 };
 $("detClose").onclick=()=>$("det").close();
+
+$("sellerClose").onclick=()=>$("sellerDash").close();
+$("cancelEdit").onclick=()=>$("sellerEdit").close();
+$("eBrand").innerHTML=BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
+{const y=new Date().getFullYear();let o="";for(let i=y;i>=1995;i--)o+='<option>'+i+'</option>';$("eYear").innerHTML=o}
+function showSellerListings(){
+  if(!user)return;
+  const mine=listings.filter(x=>x.ownerId===user.uid&&x.cat==="Cars").sort((a,b)=>(b.ts||0)-(a.ts||0));
+  $("sellerList").innerHTML=mine.length?mine.map(x=>'<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0"><div style="font-weight:700">'+esc(x.title)+'</div><div class="m">'+rs(x.price)+' · '+esc(x.city||"")+'</div><div class="m" style="margin:5px 0">Status: <b>'+((x.status==="sold")?"Sold":"Active")+'</b></div><button class="btn" data-edit-car="'+esc(x.id)+'">Edit details</button><button class="btn alt" data-toggle-sold="'+esc(x.id)+'">'+(x.status==="sold"?"Mark as available":"Mark as sold")+'</button><button class="btn bad" data-delete-car="'+esc(x.id)+'">Delete listing</button></div>').join(""):'<div class="empty">You have not posted any cars yet.</div>';
+  $("sellerDash").showModal();
+}
+$("myListingsBtn").onclick=showSellerListings;
+$("sellerList").onclick=async e=>{
+  const edit=e.target.closest("[data-edit-car]");
+  const toggle=e.target.closest("[data-toggle-sold]");
+  const del=e.target.closest("[data-delete-car]");
+  if(edit){
+    const x=listings.find(y=>y.id===edit.dataset.editCar&&y.ownerId===user?.uid);if(!x)return;
+    editingListingId=x.id;
+    $("eTitle").value=x.title||"";$("eBrand").value=brandOf(x);$("eYear").value=String(yearOf(x)||new Date().getFullYear());
+    $("eKm").value=x.km||"";$("ePrice").value=x.price||"";$("eFuel").value=x.fuel||"Petrol";$("eTrans").value=x.trans||"Manual";
+    $("eOwners").value=x.owners||"1st owner";$("eRto").value=x.rto||"";$("eCity").value=x.city||"";
+    $("editErr").textContent="";$("sellerDash").close();$("sellerEdit").showModal();return;
+  }
+  if(toggle){
+    const x=listings.find(y=>y.id===toggle.dataset.toggleSold&&y.ownerId===user?.uid);if(!x)return;
+    try{await updateDoc(doc(db,"listings",x.id),{status:x.status==="sold"?"active":"sold",statusUpdatedAt:Date.now()});}
+    catch(err){toggle.textContent="Could not update — check Firebase rules";}
+    return;
+  }
+  if(del){
+    const x=listings.find(y=>y.id===del.dataset.deleteCar&&y.ownerId===user?.uid);if(!x)return;
+    if(!confirm("Delete this car listing permanently?"))return;
+    del.disabled=true;
+    try{for(let i=0;i<(x.photoCount||0);i++){try{await deleteDoc(doc(db,"listings",x.id,"photos","p"+i))}catch(err){}}await deleteDoc(doc(db,"listings",x.id));}
+    catch(err){del.disabled=false;del.textContent="Could not delete — check Firebase rules";}
+  }
+};
+$("saveEdit").onclick=async()=>{
+  const x=listings.find(y=>y.id===editingListingId&&y.ownerId===user?.uid);
+  if(!x){$("editErr").textContent="This listing is no longer available.";return}
+  const title=$("eTitle").value.trim(),price=Number($("ePrice").value),km=Number($("eKm").value),rto=$("eRto").value.trim().toUpperCase();
+  if(!title||!Number.isFinite(price)||price<=0||!Number.isFinite(km)||km<=0){$("editErr").textContent="Enter a title, valid price and kilometres driven.";return}
+  if(rto&&!/^[A-Z]{2}\\d{1,2}$/.test(rto)){$("editErr").textContent="Registration should look like TS02.";return}
+  $("saveEdit").disabled=true;$("editErr").textContent="Saving...";
+  try{
+    await updateDoc(doc(db,"listings",x.id),{title,price,brand:$("eBrand").value,year:Number($("eYear").value),km,fuel:$("eFuel").value,trans:$("eTrans").value,owners:$("eOwners").value,rto,city:$("eCity").value.trim()||"Your city",updatedAt:Date.now()});
+    $("sellerEdit").close();showSellerListings();
+  }catch(err){$("editErr").textContent="Could not save. Firebase may need permission to update your own listings."}
+  $("saveEdit").disabled=false;
+};
+
 
 // ---- Sign in ----
 function authErr(e){const c=(e&&e.code)||"";

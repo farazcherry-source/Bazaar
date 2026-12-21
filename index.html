@@ -66,7 +66,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 </head>
 <body>
 <header>
-  <div class="hrow"><div class="logo">Cars <b>Bazaar</b></div><div style="display:flex;gap:10px;align-items:center"><button class="link" id="myListingsBtn" style="display:none">My listings</button><button class="link" id="authBtn">Sign in</button></div></div>
+  <div class="hrow"><div class="logo">Cars <b>Bazaar</b></div><div style="display:flex;gap:10px;align-items:center"><button class="link" id="adminReviewBtn" style="display:none">Review cars</button><button class="link" id="myListingsBtn" style="display:none">My listings</button><button class="link" id="authBtn">Sign in</button></div></div>
   <input id="q" type="search" placeholder="Search cars by model, brand or city" aria-label="Search">
 </header>
 <div class="wrap">
@@ -140,6 +140,8 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <div id="sellerList"></div>
   <button class="btn gh" id="sellerClose">Close</button>
 </dialog>
+<dialog id="adminReview"><div style="font-size:22px;font-weight:700">Car listings awaiting approval</div><p class="note">Approve a listing to make it visible to everyone. Reject listings that should not be published.</p><div id="adminReviewList"></div><button class="btn gh" id="adminReviewClose">Close</button></dialog>
+
 <dialog id="sellerEdit">
   <div style="font-size:22px;font-weight:700">Edit car listing</div>
   <label for="eTitle">Car title</label><input id="eTitle">
@@ -273,7 +275,7 @@ function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="
 function render(){
   $("carFilters").style.display=cat==="All Cars"?"block":"none";if(cat==="All Cars")buildBrands();
   const q=$("q").value.toLowerCase().trim(),s=$("sort").value;
-  let a=listings.filter(x=>x.cat==="Cars"&&x.status!=="sold"&&(cat==="Saved"?favs.includes(x.id):true))
+  let a=listings.filter(x=>x.cat==="Cars"&&(x.status==="approved"||!x.status)&&x.status!=="sold"&&(cat==="Saved"?favs.includes(x.id):true))
     .filter(x=>!q||(x.title+" "+x.city+" "+x.meta+" "+x.cat).toLowerCase().includes(q))
     .filter(x=>carOk(x))
     .filter(x=>!$("vOnly").checked||verified.has(x.ownerId));
@@ -303,8 +305,8 @@ if(db){
   onAuthStateChanged(auth,async u=>{
     user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("myListingsBtn").style.display=u?"inline-block":"none";$("review").style.display="none";$("termsEdit").style.display="none";
     if(u){let why="";try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin){$("review").style.display="block";$("termsEdit").style.display="block"}}catch(e){why=" Error: "+((e&&e.code)||"unknown")+"."}
-      $("who").textContent="Signed in as "+(u.email||u.phoneNumber||"unknown")+". Admin: "+(isAdmin?"yes":"no")+"."+why+" Your ID: "+u.uid}
-    else $("who").textContent="";
+      $("adminReviewBtn").style.display=isAdmin?"inline-block":"none";$("who").textContent="Signed in as "+(u.email||u.phoneNumber||"unknown")+". Admin: "+(isAdmin?"yes":"no")+"."+why+" Your ID: "+u.uid}
+    else {$("who").textContent="";$("adminReviewBtn").style.display="none"}
     render();
   });
 }
@@ -346,13 +348,29 @@ $("list").onclick=e=>{
 $("detClose").onclick=()=>$("det").close();
 
 $("sellerClose").onclick=()=>$("sellerDash").close();
+$("adminReviewClose").onclick=()=>$("adminReview").close();
+function showAdminReview(){
+  if(!user||!isAdmin)return;
+  const pending=listings.filter(x=>x.cat==="Cars"&&x.status==="pending").sort((a,b)=>(a.ts||0)-(b.ts||0));
+  $("adminReviewList").innerHTML=pending.length?pending.map(x=>'<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0"><b>'+esc(x.title)+'</b><div class="m">'+rs(x.price)+' · '+esc(x.city||"")+'</div><div class="m">Seller: '+esc(x.ownerId||"")+'</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-approve-car="'+esc(x.id)+'">Approve</button><button class="btn bad" data-reject-car="'+esc(x.id)+'">Reject</button></div></div>').join(""):'<div class="empty">No car listings are waiting for approval.</div>';
+  $("adminReview").showModal();
+}
+$("adminReviewBtn").onclick=showAdminReview;
+$("adminReviewList").onclick=async e=>{
+  if(!user||!isAdmin)return;
+  const a=e.target.closest("[data-approve-car]"),r=e.target.closest("[data-reject-car]");
+  const id=a?.dataset.approveCar||r?.dataset.rejectCar;if(!id)return;
+  const b=a||r;b.disabled=true;
+  try{await updateDoc(doc(db,"listings",id),{status:a?"approved":"rejected",reviewedAt:Date.now(),reviewedBy:user.uid});showAdminReview()}
+  catch(err){b.disabled=false;b.textContent="Could not update — check Firebase rules"}
+};
 $("cancelEdit").onclick=()=>$("sellerEdit").close();
 $("eBrand").innerHTML=BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
 {const y=new Date().getFullYear();let o="";for(let i=y;i>=1995;i--)o+='<option>'+i+'</option>';$("eYear").innerHTML=o}
 function showSellerListings(){
   if(!user)return;
   const mine=listings.filter(x=>x.ownerId===user.uid&&x.cat==="Cars").sort((a,b)=>(b.ts||0)-(a.ts||0));
-  $("sellerList").innerHTML=mine.length?mine.map(x=>'<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0"><div style="font-weight:700">'+esc(x.title)+'</div><div class="m">'+rs(x.price)+' · '+esc(x.city||"")+'</div><div class="m" style="margin:5px 0">Status: <b>'+((x.status==="sold")?"Sold":"Active")+'</b></div><button class="btn" data-edit-car="'+esc(x.id)+'">Edit details</button><button class="btn alt" data-toggle-sold="'+esc(x.id)+'">'+(x.status==="sold"?"Mark as available":"Mark as sold")+'</button><button class="btn bad" data-delete-car="'+esc(x.id)+'">Delete listing</button></div>').join(""):'<div class="empty">You have not posted any cars yet.</div>';
+  $("sellerList").innerHTML=mine.length?mine.map(x=>'<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0"><div style="font-weight:700">'+esc(x.title)+'</div><div class="m">'+rs(x.price)+' · '+esc(x.city||"")+'</div><div class="m" style="margin:5px 0">Status: <b>'+(x.status==="pending"?"Waiting for admin approval":x.status==="rejected"?"Rejected by admin":x.status==="sold"?"Sold":"Approved")+'</b></div><button class="btn" data-edit-car="'+esc(x.id)+'">Edit details</button><button class="btn alt" data-toggle-sold="'+esc(x.id)+'">'+(x.status==="sold"?"Mark as available":"Mark as sold")+'</button><button class="btn bad" data-delete-car="'+esc(x.id)+'">Delete listing</button></div>').join(""):'<div class="empty">You have not posted any cars yet.</div>';
   $("sellerDash").showModal();
 }
 $("myListingsBtn").onclick=showSellerListings;
@@ -476,7 +494,7 @@ $("pSave").onclick=async()=>{
     $("postErr").textContent="";
   }catch(e){$("postErr").textContent="Could not read one of the photos. Try other photos.";$("pSave").disabled=false;return}
   try{
-    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:$("pBrand").value,year:isCar?+$("pYear").value:0,km:isCar?+$("pKm").value:0,fuel:isCar?$("pFuel").value:"",trans:isCar?$("pTrans").value:"",owners:isCar?$("pOwners").value:"",rto:isCar?$("pRto").value.trim().toUpperCase():"",ownerId:user.uid,cat:"Cars",title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Cars Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
+    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:$("pBrand").value,year:isCar?+$("pYear").value:0,km:isCar?+$("pKm").value:0,fuel:isCar?$("pFuel").value:"",trans:isCar?$("pTrans").value:"",owners:isCar?$("pOwners").value:"",rto:isCar?$("pRto").value.trim().toUpperCase():"",ownerId:user.uid,cat:"Cars",title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Cars Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",status:"pending",ts:Date.now()});
     let bad=0;
     for(let i=0;i<fulls.length;i++){$("postErr").textContent="Uploading photo "+(i+1)+" of "+fulls.length+"...";try{await setDoc(doc(db,"listings",r.id,"photos","p"+i),{data:fulls[i],i})}catch(e){bad++}}
     $("postErr").textContent="";

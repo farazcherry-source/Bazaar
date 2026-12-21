@@ -124,7 +124,8 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <label for="pPrice" id="pPriceL">Price</label><input id="pPrice" type="number" inputmode="numeric">
   <label for="pCity">City</label><input id="pCity" placeholder="Hyderabad">
   <label for="pWa">WhatsApp number with country code</label><input id="pWa" inputmode="numeric" placeholder="919999999999">
-  <label for="pPhoto">Photo (optional)</label><input id="pPhoto" type="file" accept="image/*">
+  <label for="pPhoto">Photos (3 to 5)</label><input id="pPhoto" type="file" accept="image/*" multiple>
+  <div class="m" id="pCount"></div>
   <div class="chk"><input type="checkbox" id="pFeat"><label for="pFeat" style="margin:0;color:var(--ink)" id="featLabel"></label></div>
   <div class="err" id="postErr" role="alert"></div>
   <button class="btn" id="pSave">Post listing</button><button class="btn gh" id="pCancel">Cancel</button>
@@ -153,7 +154,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,RecaptchaVerifier,signInWithPhoneNumber,PhoneAuthProvider,signInWithCredential,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getStorage,ref,uploadBytes,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 import {FIREBASE_CONFIG,UPI_ID,PRICE,DAYS} from "./config.js";
 
@@ -181,6 +182,7 @@ try{
   const app=initializeApp(FIREBASE_CONFIG);auth=getAuth(app);db=getFirestore(app);storage=getStorage(app);
 }catch(e){$("status").textContent="Firebase is not set up yet. See SETUP.md."}
 
+const MIN_PHOTOS=3,MAX_PHOTOS=5;
 const imgOk=u=>typeof u==="string"&&(u.startsWith("https://")||u.startsWith("data:image/jpeg;base64,"));
 const BRANDS=["Maruti Suzuki","Hyundai","Tata","Mahindra","Honda","Toyota","Kia","Renault","Ford","Volkswagen","Skoda","MG","Nissan","Other"];
 const BR_KEYS=[["Maruti Suzuki",/maru[t]?hi|maruti|suzuki|swift|baleno|alto|wagon|dzire|ertiga|brezza|ciaz|celerio|ignis|s-presso|eeco/],["Hyundai",/hyundai|creta|i20|i10|venue|verna|santro|alcazar|aura/],["Tata",/\btata\b|nexon|harrier|punch|safari|altroz|tiago|tigor|indica|indigo/],["Mahindra",/mahindra|xuv|scorpio|thar|bolero|marazzo|kuv/],["Honda",/honda|\bcity\b|amaze|jazz|wr-v|brio/],["Toyota",/toyota|innova|fortuner|etios|glanza|corolla|yaris|hyryder/],["Kia",/\bkia\b|seltos|sonet|carens/],["Renault",/renault|kwid|duster|triber|kiger/],["Ford",/\bford\b|ecosport|figo|endeavour|aspire/],["Volkswagen",/volkswagen|\bvw\b|polo|vento|virtus|taigun/],["Skoda",/skoda|rapid|kushaq|slavia|octavia/],["MG",/\bmg\b|hector|astor/],["Nissan",/nissan|magnite|micra|sunny/]];
@@ -237,6 +239,7 @@ $("q").oninput=render;$("sort").onchange=render;
 ["fBudget","fBrand","fYear"].forEach(i=>$(i).onchange=render);
 ["pfBudget","pfBrand"].forEach(i=>$(i).onchange=render);
 $("vOnly").onchange=render;
+$("pPhoto").onchange=()=>{const n=$("pPhoto").files.length;$("pCount").textContent=n?n+" photo"+(n===1?"":"s")+" selected":""};
 $("pfClear").onclick=()=>{["pfBudget","pfBrand"].forEach(i=>$(i).value="");render()};
 $("pPBrand").innerHTML='<option value="">Select brand</option>'+PH_BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
 $("fClear").onclick=()=>{["fBudget","fBrand","fYear"].forEach(i=>$(i).value="");render()};
@@ -265,7 +268,7 @@ $("list").onclick=e=>{
   const x=listings.find(y=>y.id===b.dataset.id);if(!x)return;
   const msg="Hi, I saw your listing on Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
   const mine=user&&x.ownerId===user.uid;
-  $("detBody").innerHTML='<div class="big" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+
+  $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+
     (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+'<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
     (mine&&!isFeat(x)&&!x.payTxn?'<button class="btn" id="featBtn">Feature this listing</button>':'')+
     (mine&&x.payTxn&&!isFeat(x)?'<p class="note">Payment submitted. Waiting for approval.</p>':'')+
@@ -278,9 +281,15 @@ $("list").onclick=e=>{
     $("detBody").appendChild(vb)}
   if($("delBtn"))$("delBtn").onclick=async function(){
     if(!this.dataset.sure){this.dataset.sure=1;this.textContent="Tap again to delete";return}
-    try{await deleteDoc(doc(db,"listings",x.id));$("det").close()}catch(e){this.textContent="Could not delete"}
+    try{for(let i=0;i<(x.photoCount||0);i++){try{await deleteDoc(doc(db,"listings",x.id,"photos","p"+i))}catch(e){}}await deleteDoc(doc(db,"listings",x.id));$("det").close()}catch(e){this.textContent="Could not delete"}
   };
   $("det").showModal();
+  if(x.photoCount>1){const bb0=$("bigBox");getDocs(collection(db,"listings",x.id,"photos")).then(s=>{
+    const imgs=s.docs.map(d=>d.data()).sort((a,b)=>a.i-b.i).map(d=>d.data).filter(imgOk);
+    if(!bb0||!imgs.length||!bb0.isConnected)return;
+    bb0.style.padding="0";bb0.style.background="none";
+    bb0.innerHTML='<div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory">'+imgs.map(u=>'<img src="'+esc(u)+'" alt="" style="flex:0 0 100%;width:100%;height:260px;object-fit:cover;scroll-snap-align:center">').join("")+'</div><div class="m" style="font-size:13px;padding:4px 0;text-align:center">Swipe to see all '+imgs.length+' photos</div>';
+  }).catch(()=>{})}
 };
 $("detClose").onclick=()=>$("det").close();
 
@@ -339,7 +348,7 @@ $("verify").onclick=async()=>{
 // ---- Photos ----
 function shrink(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),"image/jpeg",.78)};im.src=r.result};r.readAsDataURL(file)})}
 
-function shrinkData(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);let d=c.toDataURL("image/jpeg",.65);if(d.length>200000)d=c.toDataURL("image/jpeg",.45);res(d)};im.src=r.result};r.readAsDataURL(file)})}
+function shrinkData(file,max=640,q=.65,cap=200000){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);let d=c.toDataURL("image/jpeg",q);if(d.length>cap)d=c.toDataURL("image/jpeg",q-.2);if(d.length>cap*1.5)rej(new Error("big"));else res(d)};im.src=r.result};r.readAsDataURL(file)})}
 
 // ---- Post a listing ----
 $("post").onclick=()=>{if(!user){$("authErr").textContent="Sign in or create an account to post.";$("auth").showModal();return}$("postErr").textContent="";$("pdlg").showModal()};
@@ -352,21 +361,24 @@ $("pSave").onclick=async()=>{
   if(isCar&&(!$("pBrand").value||!$("pYear").value)){$("postErr").textContent="Choose the brand and year of the car.";return}
   const isPhone=$("pCat").value==="Phones";
   if(isPhone&&!$("pPBrand").value){$("postErr").textContent="Choose the phone brand.";return}
+  const files=[...$("pPhoto").files];
+  if(files.length<MIN_PHOTOS||files.length>MAX_PHOTOS){$("postErr").textContent="Please add "+MIN_PHOTOS+" to "+MAX_PHOTOS+" photos.";return}
   const want=$("pFeat").checked;
-  let photo="";
-  const f=$("pPhoto").files[0];
+  let photo="",fulls=[];
   $("pSave").disabled=true;
-  if(f){
-    $("postErr").textContent="Uploading photo...";
-    try{
-      photo=await shrinkData(f);
-      if(photo.length>300000)throw new Error("too big");
-    }catch(e){$("postErr").textContent="Could not upload the photo. Try another photo or post without one.";$("pSave").disabled=false;return}
-    $("postErr").textContent="";
-  }
   try{
-    const r=await addDoc(collection(db,"listings"),{photo,brand:isCar?$("pBrand").value:isPhone?$("pPBrand").value:"",year:isCar?+$("pYear").value:0,ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
-    ["pTitle","pPrice","pCity","pWa","pPhoto","pBrand","pYear","pPBrand"].forEach(i=>$(i).value="");$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
+    $("postErr").textContent="Preparing photos...";
+    photo=await shrinkData(files[0],360,.6,60000);
+    for(const f of files)fulls.push(await shrinkData(f,720,.6,330000));
+    $("postErr").textContent="";
+  }catch(e){$("postErr").textContent="Could not read one of the photos. Try other photos.";$("pSave").disabled=false;return}
+  try{
+    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:isCar?$("pBrand").value:isPhone?$("pPBrand").value:"",year:isCar?+$("pYear").value:0,ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
+    let bad=0;
+    for(let i=0;i<fulls.length;i++){$("postErr").textContent="Uploading photo "+(i+1)+" of "+fulls.length+"...";try{await setDoc(doc(db,"listings",r.id,"photos","p"+i),{data:fulls[i],i})}catch(e){bad++}}
+    $("postErr").textContent="";
+    if(bad)$("status").textContent="Some photos did not upload. Open your listing, delete it and post again.";
+    ["pTitle","pPrice","pCity","pWa","pPhoto","pBrand","pYear","pPBrand"].forEach(i=>$(i).value="");$("pCount").textContent="";$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
     if(want)openPay(r.id,t);
   }catch(e){$("postErr").textContent="Could not post. Check your internet connection.";$("pSave").disabled=false}
 };

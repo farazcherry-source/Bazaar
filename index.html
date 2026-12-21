@@ -441,13 +441,7 @@ const STOP=new Set("show me find i want need looking look for a an the in under 
 function parseQ(raw){
   const q=" "+raw.toLowerCase().replace(/\bcity\b/g," ").replace(/,/g,"")+" ";
   const r={cat:"Cars",brand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[],verified:/\bverified\b/.test(q),assured:/\bassured\b/.test(q),fuel:(q.match(/\b(petrol|diesel|cng|electric)\b/)||[])[1]||"",trans:/\b(automatic|auto)\b/.test(q)?"Automatic":/\bmanual\b/.test(q)?"Manual":""};
-  if(/\b(room|rooms|stay|stays|hotel|lodge|hostel|pg|night|rent)\b/.test(q))r.cat="Stays";
-  else if(/\b(phone|phones|mobile|mobiles|smartphone)\b/.test(q))r.cat="Phones";
-  else if(/\b(car|cars|suv|sedan|hatchback|vehicle)\b/.test(q))r.cat="Cars";
-  const cb=brandOf({title:q}),pb=phBrandOf({title:q});
-  if(r.cat!=="Phones"&&r.cat!=="Stays"&&cb!=="Other"){r.brand=cb;r.cat="Cars"}
-  else if(r.cat!=="Cars"&&r.cat!=="Stays"&&pb!=="Other"){r.phBrand=pb;r.cat="Phones"}
-  if(!r.cat&&(r.fuel||r.trans))r.cat="Cars";
+  const cb=brandOf({title:q});if(cb!=="Other")r.brand=cb;
   const yre=/(after|newer than|since|from|before|older than|till|until)?\s*\b(19[9]\d|20[0-3]\d)\b\s*(or newer|and above|onwards|or later|or older|and below)?/g;
   for(const m of [...q.matchAll(yre)]){
     const y=+m[2],pre=m[1]||"",post=m[3]||"";
@@ -489,8 +483,8 @@ function askFind(r,strict){
       const hay=((x.title||"")+" "+(x.meta||"")).toLowerCase();
       for(const t of r.tokens){
         if(hay.includes(t))continue;
-        const cb=brandOf({title:t}),pb=phBrandOf({title:t});
-        if((cb!=="Other"&&brandOf(x)===cb)||(pb!=="Other"&&phBrandOf(x)===pb))continue;
+        const cb=brandOf({title:t});
+        if(cb!=="Other"&&brandOf(x)===cb)continue;
         return false;
       }
     }
@@ -510,14 +504,14 @@ function descQ(r){
 }
 function askReply(raw){
   const t=raw.toLowerCase();
-  if(/\b(hi|hello|hey|help|namaste)\b/.test(t)&&t.length<25)return{text:"Hi! Tell me what you are looking for. For example: Swift under 5 lakh, Samsung phone below 20000, or a room in Karimnagar."};
+  if(/\b(hi|hello|hey|help|namaste)\b/.test(t)&&t.length<25)return{text:"Hi! Tell me what you are looking for. For example: Swift under 5 lakh, Creta in Karimnagar or automatic SUV under 10 lakh."};
   if(/feature|promot|gold tag/.test(t))return{text:"A Featured listing costs "+rs(PRICE)+" for "+DAYS+" days and shows at the top with a gold tag. Tick Feature this listing when you post, then pay by UPI."};
   if(/(how|where).*(sell|post|list)|want to sell|sell my|post my/.test(t))return{text:"To sell, sign in with Google and tap Sell or list. Add the details and a photo, and buyers will contact you on WhatsApp.",act:"sell"};
   if(/\b(safe|safety|scam|fraud|cheat|trust)\b/.test(t))return{text:"Stay safe: meet in a public place, check the car's RC book, insurance and service papers, never pay an advance to a stranger, and test drive before you pay."};
   if(/assured.*(mean|what)|what.*assured|buy ?back/.test(t))return{text:assuranceText.trim()?"Cars marked Assured by Bazaar come with Bazaar's written assurance. Open the car and tap See terms to read exactly what is promised.":"Bazaar's assurance is not available yet."};
   if(/verified.*(mean|badge|what)|what.*verified/.test(t))return{text:"A Verified seller has been checked by Bazaar. Look for the green tick on listings, or tick Verified only to see just those sellers."};
   const r=parseQ(raw);
-  if(!r.cat&&!r.verified&&!r.assured&&!r.tokens.length&&r.max===Infinity&&r.min===0&&!r.ymin&&r.ymax===9999&&!r.city)return{text:"I did not understand that. Try something like: Swift under 5 lakh, or Samsung phone below 20000."};
+  if(!r.cat&&!r.verified&&!r.assured&&!r.tokens.length&&r.max===Infinity&&r.min===0&&!r.ymin&&r.ymax===9999&&!r.city)return{text:"I did not understand that. Try something like: Swift under 5 lakh, or automatic SUV under 10 lakh."};
   const hasFilter=!!(r.cat||r.verified||r.assured||r.fuel||r.trans||r.city||r.max<Infinity||r.min>0||r.ymin||r.ymax<9999);
   let res=askFind(r,true),note="";
   if(!res.length&&r.tokens.length&&hasFilter){res=askFind(r,false);if(res.length)note=" I could not find an exact match, so these are the closest."}
@@ -552,13 +546,13 @@ function askSend(raw){
 }
 $("askBtn").onclick=()=>{
   $("ask").showModal();
-  if(!$("askLog").children.length)askAdd("bot","Hi! Tell me what you are looking for, for example a car, phone or room with your budget.");
+  if(!$("askLog").children.length)askAdd("bot","Hi! Tell me what you are looking for, for example a Swift under 5 lakh or a Creta in Karimnagar.");
   $("askIn").focus();
 };
 $("askClose").onclick=()=>$("ask").close();
 $("askGo").onclick=()=>askSend($("askIn").value);
 $("askIn").onkeydown=e=>{if(e.key==="Enter")askSend($("askIn").value)};
-$("askSug").innerHTML=["Swift under 5 lakh","Samsung phone below 20000","Cars after 2018","Room under 1500"].map(s=>'<button class="chip" data-s="'+esc(s)+'">'+esc(s)+'</button>').join("");
+$("askSug").innerHTML=["Swift under 5 lakh","Creta in Karimnagar","Cars after 2018","Automatic SUV under 10 lakh"].map(s=>'<button class="chip" data-s="'+esc(s)+'">'+esc(s)+'</button>').join("");
 $("askSug").onclick=e=>{const b=e.target.closest("[data-s]");if(b)askSend(b.dataset.s)};
 $("askLog").onclick=e=>{
   if(e.target.closest("[data-ask-sell]")){$("ask").close();$("post").click();return}

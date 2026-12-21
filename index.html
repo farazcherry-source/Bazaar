@@ -29,6 +29,7 @@ select,input{padding:10px;border:1px solid var(--line);border-radius:5px;backgro
 .item.feat{border-color:var(--hl);box-shadow:0 0 0 1px var(--hl)}
 .pic{flex:none;width:84px;height:84px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:38px}
 .t{font-weight:700;margin-bottom:2px}.p{font-size:20px;font-weight:700;color:var(--pri)}.m{color:var(--mute);font-size:14px}
+.vtag{display:inline-block;background:var(--ok);color:var(--bg);font-size:12px;font-weight:700;padding:1px 6px;border-radius:3px;vertical-align:middle}
 .tag{position:absolute;top:8px;right:8px;background:var(--hl);color:#16213a;font-size:12px;font-weight:700;padding:2px 7px;border-radius:3px}
 .heart{position:absolute;bottom:8px;right:10px;font-size:22px;background:none;border:0;cursor:pointer;color:var(--mute)}
 .heart[aria-pressed="true"]{color:#e0245e}
@@ -76,7 +77,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
     </div>
     <button class="link" id="pfClear" style="color:var(--pri);margin-top:6px;font-size:14px">Clear filters</button>
   </div>
-  <div class="bar"><span id="count"></span>
+  <div class="bar"><span><span id="count"></span> <label style="margin-left:8px;color:var(--ink)"><input type="checkbox" id="vOnly" style="width:auto"> Verified only</label></span>
     <select id="sort" aria-label="Sort"><option value="feat">Featured first</option><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></div>
   <div id="list"></div>
   <p class="note" id="status" aria-live="polite">Loading listings...</p>
@@ -152,7 +153,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,RecaptchaVerifier,signInWithPhoneNumber,PhoneAuthProvider,signInWithCredential,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,doc,getDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getStorage,ref,uploadBytes,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 import {FIREBASE_CONFIG,UPI_ID,PRICE,DAYS} from "./config.js";
 
@@ -161,7 +162,7 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rs=n=>"Rs "+Number(n).toLocaleString("en-IN");
 const CATS=["All","Cars","Phones","Stays","Saved"],ICON={Cars:"🚗",Phones:"📱",Stays:"🏨"},COL={Cars:"#dbe6ff",Phones:"#e3f6e8",Stays:"#fff0d6"};
-let listings=[],cat="All",user=null,isAdmin=false,payId=null,favs=[];
+let listings=[],cat="All",user=null,isAdmin=false,payId=null,favs=[],verified=new Set();
 try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
 
@@ -223,17 +224,19 @@ function render(){
   const q=$("q").value.toLowerCase().trim(),s=$("sort").value;
   let a=listings.filter(x=>cat==="Saved"?favs.includes(x.id):(cat==="All"||x.cat===cat))
     .filter(x=>!q||(x.title+" "+x.city+" "+x.meta+" "+x.cat).toLowerCase().includes(q))
-    .filter(x=>carOk(x)&&phoneOk(x));
+    .filter(x=>carOk(x)&&phoneOk(x))
+    .filter(x=>!$("vOnly").checked||verified.has(x.ownerId));
   a.sort((x,y)=>s==="lo"?x.price-y.price:s==="hi"?y.price-x.price:s==="new"?y.ts-x.ts:(isFeat(y)-isFeat(x))||(y.ts-x.ts));
   $("count").textContent=a.length+" listings";
   if(!a.length){$("list").innerHTML='<div class="empty">'+(cat==="Saved"?"Nothing saved yet. Tap the heart on a listing.":"No listings yet. Tap Sell or list to post the first one.")+'</div>';return}
-  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+(x.cat==="Cars"?[yearOf(x)||"",brandOf(x)].filter(Boolean).join(" · ")+" · ":x.cat==="Phones"?phBrandOf(x)+" · ":"")+esc(x.city)+'</div><div class="m">'+esc(x.meta)+'</div></div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
+  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+(verified.has(x.ownerId)?' <span class="vtag">✓ Verified</span>':'')+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+(x.cat==="Cars"?[yearOf(x)||"",brandOf(x)].filter(Boolean).join(" · ")+" · ":x.cat==="Phones"?phBrandOf(x)+" · ":"")+esc(x.city)+'</div><div class="m">'+esc(x.meta)+'</div></div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
 }
 chips();render();
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.dataset.c;chips();render()};
 $("q").oninput=render;$("sort").onchange=render;
 ["fBudget","fBrand","fYear"].forEach(i=>$(i).onchange=render);
 ["pfBudget","pfBrand"].forEach(i=>$(i).onchange=render);
+$("vOnly").onchange=render;
 $("pfClear").onclick=()=>{["pfBudget","pfBrand"].forEach(i=>$(i).value="");render()};
 $("pPBrand").innerHTML='<option value="">Select brand</option>'+PH_BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
 $("fClear").onclick=()=>{["fBudget","fBrand","fYear"].forEach(i=>$(i).value="");render()};
@@ -241,6 +244,7 @@ $("pBrand").innerHTML='<option value="">Select brand</option>'+BRANDS.map(b=>'<o
 {const y=new Date().getFullYear();let o='<option value="">Select year</option>';for(let i=y;i>=1995;i--)o+='<option>'+i+'</option>';$("pYear").innerHTML=o}
 
 if(db){
+  onSnapshot(collection(db,"verified"),s=>{verified=new Set(s.docs.map(d=>d.id));render()},()=>{});
   onSnapshot(query(collection(db,"listings"),orderBy("ts","desc"),limit(200)),snap=>{
     listings=snap.docs.map(d=>({id:d.id,...d.data()}));
     $("status").textContent="";render();if($("rev").open)reviewList();
@@ -262,13 +266,16 @@ $("list").onclick=e=>{
   const msg="Hi, I saw your listing on Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
   const mine=user&&x.ownerId===user.uid;
   $("detBody").innerHTML='<div class="big" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+
-    '<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
+    (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+'<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
     (mine&&!isFeat(x)&&!x.payTxn?'<button class="btn" id="featBtn">Feature this listing</button>':'')+
     (mine&&x.payTxn&&!isFeat(x)?'<p class="note">Payment submitted. Waiting for approval.</p>':'')+
     (mine||isAdmin?'<button class="btn bad" id="delBtn">Delete listing</button>':'');
   const wa=(x.wa||"").replace(/\D/g,"");
   $("wa").href="https://wa.me/"+wa+"?text="+encodeURIComponent(msg);$("wa").target="_blank";$("wa").rel="noopener";
   if($("featBtn"))$("featBtn").onclick=()=>{$("det").close();openPay(x.id,x.title)};
+  if(isAdmin&&x.ownerId){const vb=document.createElement("button");vb.className="btn gh";vb.textContent=verified.has(x.ownerId)?"Remove verified badge":"Mark seller as verified";
+    vb.onclick=async()=>{try{const ref=doc(db,"verified",x.ownerId);if(verified.has(x.ownerId))await deleteDoc(ref);else await setDoc(ref,{ts:Date.now(),by:user.uid});$("det").close()}catch(e){vb.textContent="Could not update. Publish the new database rules first."}};
+    $("detBody").appendChild(vb)}
   if($("delBtn"))$("delBtn").onclick=async function(){
     if(!this.dataset.sure){this.dataset.sure=1;this.textContent="Tap again to delete";return}
     try{await deleteDoc(doc(db,"listings",x.id));$("det").close()}catch(e){this.textContent="Could not delete"}
@@ -394,10 +401,10 @@ $("revBody").onclick=async e=>{
   }catch(err){$("status").textContent="Could not update. Check that your account is listed as an admin."}
 };
 // ---- Ask Bazaar (smart search assistant) ----
-const STOP=new Set("show me find i want need looking look for a an the in under below above over than less more lakh lakhs lac lacs k thousand rs rupees price budget car cars phone phones mobile mobiles room rooms stay stays second hand used old new newer after before since between and to or at near my please good best cheap with of around about upto up within max min from is are there any have you do which what can get buy sell suv sedan hatchback vehicle smartphone hotel lodge hostel pg night rent".split(" "));
+const STOP=new Set("show me find i want need looking look for a an the in under below above over than less more lakh lakhs lac lacs k thousand rs rupees price budget car cars phone phones mobile mobiles room rooms stay stays second hand used old new newer after before since between and to or at near my please good best cheap with of around about upto up within max min from is are there any have you do which what can get buy sell suv sedan hatchback vehicle smartphone hotel lodge hostel pg night rent verified".split(" "));
 function parseQ(raw){
   const q=" "+raw.toLowerCase().replace(/\bcity\b/g," ").replace(/,/g,"")+" ";
-  const r={cat:"",brand:"",phBrand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[]};
+  const r={cat:"",brand:"",phBrand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[],verified:/\bverified\b/.test(q)};
   if(/\b(room|rooms|stay|stays|hotel|lodge|hostel|pg|night|rent)\b/.test(q))r.cat="Stays";
   else if(/\b(phone|phones|mobile|mobiles|smartphone)\b/.test(q))r.cat="Phones";
   else if(/\b(car|cars|suv|sedan|hatchback|vehicle)\b/.test(q))r.cat="Cars";
@@ -434,6 +441,7 @@ function askFind(r,strict){
     if(r.cat&&x.cat!==r.cat)return false;
     if(r.brand&&brandOf(x)!==r.brand)return false;
     if(r.phBrand&&phBrandOf(x)!==r.phBrand)return false;
+    if(r.verified&&!verified.has(x.ownerId))return false;
     if(!(x.price>=r.min&&x.price<=r.max))return false;
     if(r.ymin||r.ymax<9999){const yr=yearOf(x);if(!yr||yr<r.ymin||yr>r.ymax)return false}
     if(r.city&&!(x.city||"").toLowerCase().replace(/\s+/g,"").includes(r.city))return false;
@@ -450,7 +458,7 @@ function askFind(r,strict){
   }).sort((a,b)=>(isFeat(b)-isFeat(a))||(a.price-b.price));
 }
 function descQ(r){
-  let s=((r.brand||r.phBrand||"")+" "+(r.cat==="Cars"?"cars":r.cat==="Phones"?"phones":r.cat==="Stays"?"stays":"listings")).trim();
+  let s=((r.verified?"verified ":"")+(r.brand||r.phBrand||"")+" "+(r.cat==="Cars"?"cars":r.cat==="Phones"?"phones":r.cat==="Stays"?"stays":"listings")).trim();
   if(r.min>0&&r.max<Infinity)s+=" between "+rs(Math.round(r.min))+" and "+rs(Math.round(r.max));
   else if(r.max<Infinity)s+=" under "+rs(Math.round(r.max));
   else if(r.min>0)s+=" above "+rs(Math.round(r.min));
@@ -466,9 +474,10 @@ function askReply(raw){
   if(/feature|promot|gold tag/.test(t))return{text:"A Featured listing costs "+rs(PRICE)+" for "+DAYS+" days and shows at the top with a gold tag. Tick Feature this listing when you post, then pay by UPI."};
   if(/(how|where).*(sell|post|list)|want to sell|sell my|post my/.test(t))return{text:"To sell, sign in with Google and tap Sell or list. Add the details and a photo, and buyers will contact you on WhatsApp.",act:"sell"};
   if(/\b(safe|safety|scam|fraud|cheat|trust)\b/.test(t))return{text:"Stay safe: meet in a public place, check the car's RC book, insurance and service papers, never pay an advance to a stranger, and test drive before you pay."};
+  if(/verified.*(mean|badge|what)|what.*verified/.test(t))return{text:"A Verified seller has been checked by Bazaar. Look for the green tick on listings, or tick Verified only to see just those sellers."};
   const r=parseQ(raw);
-  if(!r.cat&&!r.tokens.length&&r.max===Infinity&&r.min===0&&!r.ymin&&r.ymax===9999&&!r.city)return{text:"I did not understand that. Try something like: Swift under 5 lakh, or Samsung phone below 20000."};
-  const hasFilter=!!(r.cat||r.city||r.max<Infinity||r.min>0||r.ymin||r.ymax<9999);
+  if(!r.cat&&!r.verified&&!r.tokens.length&&r.max===Infinity&&r.min===0&&!r.ymin&&r.ymax===9999&&!r.city)return{text:"I did not understand that. Try something like: Swift under 5 lakh, or Samsung phone below 20000."};
+  const hasFilter=!!(r.cat||r.verified||r.city||r.max<Infinity||r.min>0||r.ymin||r.ymax<9999);
   let res=askFind(r,true),note="";
   if(!res.length&&r.tokens.length&&hasFilter){res=askFind(r,false);if(res.length)note=" I could not find an exact match, so these are the closest."}
   if(!res.length)return{text:"I could not find any match for "+descQ(r)+" right now. Try a higher budget or fewer details, or check again later as new listings are added."};

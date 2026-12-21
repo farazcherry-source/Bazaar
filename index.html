@@ -67,6 +67,10 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
         <option value="">Any year</option><option value="2022-3000">2022 or newer</option><option value="2018-2021">2018 to 2021</option><option value="2014-2017">2014 to 2017</option><option value="2010-2013">2010 to 2013</option><option value="0-2009">Before 2010</option>
       </select>
     </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+      <select id="fFuel" aria-label="Fuel" style="font-size:14px;padding:8px 4px"><option value="">Any fuel</option><option>Petrol</option><option>Diesel</option><option>CNG</option><option>Electric</option></select>
+      <select id="fTrans" aria-label="Gearbox" style="font-size:14px;padding:8px 4px"><option value="">Any gearbox</option><option>Manual</option><option>Automatic</option></select>
+    </div>
     <button class="link" id="fClear" style="color:var(--pri);margin-top:6px;font-size:14px">Clear filters</button>
   </div>
   <div id="phoneFilters" style="display:none;margin:4px 0 6px">
@@ -129,6 +133,11 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <div id="carFields" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <div><label for="pBrand">Brand</label><select id="pBrand"></select></div>
     <div><label for="pYear">Year</label><select id="pYear"></select></div>
+    <div><label for="pKm">Km driven</label><input id="pKm" type="number" inputmode="numeric" placeholder="45000"></div>
+    <div><label for="pFuel">Fuel</label><select id="pFuel"><option value="">Select</option><option>Petrol</option><option>Diesel</option><option>CNG</option><option>Electric</option></select></div>
+    <div><label for="pTrans">Gearbox</label><select id="pTrans"><option value="">Select</option><option>Manual</option><option>Automatic</option></select></div>
+    <div><label for="pOwners">Owners</label><select id="pOwners"><option value="">Select</option><option>1st owner</option><option>2nd owner</option><option>3rd owner</option><option>4th owner or more</option></select></div>
+    <div style="grid-column:1/-1"><label for="pRto">Registration (RTO), optional</label><input id="pRto" placeholder="TS02" maxlength="4" style="text-transform:uppercase"></div>
   </div>
   <div id="phoneFields" style="display:none"><label for="pPBrand">Brand</label><select id="pPBrand"></select></div>
   <label for="pPrice" id="pPriceL">Price</label><input id="pPrice" type="number" inputmode="numeric">
@@ -203,6 +212,8 @@ function carOk(x){
   const b=$("fBudget").value,br=$("fBrand").value,y=$("fYear").value;
   if(b){const [lo,hi]=b.split("-").map(Number);if(!(x.price>=lo&&x.price<hi))return false}
   if(br&&brandOf(x)!==br)return false;
+  if($("fFuel").value&&(x.fuel||"")!==$("fFuel").value)return false;
+  if($("fTrans").value&&(x.trans||"")!==$("fTrans").value)return false;
   if(y){const [lo,hi]=y.split("-").map(Number),yr=yearOf(x);if(!yr||yr<lo||yr>hi)return false}
   return true;
 }
@@ -228,6 +239,12 @@ function buildPhoneBrands(){
   sel.innerHTML='<option value="">All brands</option>'+PH_BRANDS.map(b=>'<option value="'+esc(b)+'">'+esc(b)+(cnt[b]?' ('+cnt[b]+')':'')+'</option>').join("");
   sel.value=cur;
 }
+const EMI_RATE=11,EMI_MONTHS=60,EMI_DOWN=0.2;
+const lakh=n=>n>=100000?"Rs "+String(+(n/1e5).toFixed(2))+" Lakh":rs(n);
+const priceTxt=x=>x.cat==="Cars"?lakh(x.price):rs(x.price);
+function emiOf(price){const P=price*(1-EMI_DOWN),r=EMI_RATE/1200,n=EMI_MONTHS,f=Math.pow(1+r,n);return Math.round(P*r*f/(f-1)/100)*100}
+const carTags=x=>[x.km?Number(x.km).toLocaleString("en-IN")+" km":"",x.fuel,x.trans,x.owners,x.rto].filter(Boolean);
+const pills=a=>a.map(t=>'<span style="display:inline-block;border:1px solid var(--line);border-radius:14px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px">'+esc(t)+'</span>').join("");
 const isAssured=x=>!!assuranceText.trim()&&assured.has(x.id);
 const isFeat=x=>(x.featuredUntil||0)>Date.now();
 function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join("")}
@@ -242,18 +259,18 @@ function render(){
   a.sort((x,y)=>s==="lo"?x.price-y.price:s==="hi"?y.price-x.price:s==="new"?y.ts-x.ts:(isFeat(y)-isFeat(x))||(y.ts-x.ts));
   $("count").textContent=a.length+" listings";
   if(!a.length){$("list").innerHTML='<div class="empty">'+(cat==="Saved"?"Nothing saved yet. Tap the heart on a listing.":"No listings yet. Tap Sell or list to post the first one.")+'</div>';return}
-  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+(verified.has(x.ownerId)?' <span class="vtag">✓ Verified</span>':'')+(isAssured(x)?' <span class="atag">★ Assured by Bazaar</span>':'')+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+(x.cat==="Cars"?[yearOf(x)||"",brandOf(x)].filter(Boolean).join(" · ")+" · ":x.cat==="Phones"?phBrandOf(x)+" · ":"")+esc(x.city)+'</div><div class="m">'+esc(x.meta)+'</div></div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
+  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+(verified.has(x.ownerId)?' <span class="vtag">✓ Verified</span>':'')+(isAssured(x)?' <span class="atag">★ Assured by Bazaar</span>':'')+'</div><div class="p">'+priceTxt(x)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+(x.cat==="Cars"?[yearOf(x)||"",brandOf(x)].filter(Boolean).join(" · ")+" · ":x.cat==="Phones"?phBrandOf(x)+" · ":"")+esc(x.city)+'</div>'+(x.cat==="Cars"?((carTags(x).length?'<div style="margin-top:3px">'+pills(carTags(x))+'</div>':'')+(x.price>=100000?'<div class="m">EMI from about '+rs(emiOf(x.price))+'/month*</div>':'')):'<div class="m">'+esc(x.meta)+'</div>')+'</div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
 }
 chips();render();
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.dataset.c;chips();render()};
 $("q").oninput=render;$("sort").onchange=render;
-["fBudget","fBrand","fYear"].forEach(i=>$(i).onchange=render);
+["fBudget","fBrand","fYear","fFuel","fTrans"].forEach(i=>$(i).onchange=render);
 ["pfBudget","pfBrand"].forEach(i=>$(i).onchange=render);
 $("vOnly").onchange=render;
 $("pPhoto").onchange=()=>{const n=$("pPhoto").files.length;$("pCount").textContent=n?n+" photo"+(n===1?"":"s")+" selected":""};
 $("pfClear").onclick=()=>{["pfBudget","pfBrand"].forEach(i=>$(i).value="");render()};
 $("pPBrand").innerHTML='<option value="">Select brand</option>'+PH_BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
-$("fClear").onclick=()=>{["fBudget","fBrand","fYear"].forEach(i=>$(i).value="");render()};
+$("fClear").onclick=()=>{["fBudget","fBrand","fYear","fFuel","fTrans"].forEach(i=>$(i).value="");render()};
 $("pBrand").innerHTML='<option value="">Select brand</option>'+BRANDS.map(b=>'<option>'+esc(b)+'</option>').join("");
 {const y=new Date().getFullYear();let o='<option value="">Select year</option>';for(let i=y;i>=1995;i--)o+='<option>'+i+'</option>';$("pYear").innerHTML=o}
 
@@ -281,7 +298,7 @@ $("list").onclick=e=>{
   const x=listings.find(y=>y.id===b.dataset.id);if(!x)return;
   const msg="Hi, I saw your listing on Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
   const mine=user&&x.ownerId===user.uid;
-  $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+
+  $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+(x.cat==="Cars"&&carTags(x).length?'<div>'+pills(carTags(x))+'</div>':'')+(x.cat==="Cars"&&x.price>=100000?'<p class="m" style="margin-top:8px">Estimated EMI: about <b>'+rs(emiOf(x.price))+'/month</b> for '+(EMI_MONTHS/12)+' years with '+Math.round(EMI_DOWN*100)+'% down payment at '+EMI_RATE+'% a year. This is only an estimate, not a loan offer. Your lender sets the real rate.</p>':'')+
     (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+(isAssured(x)?'<p class="m"><b style="color:#7c3aed">★ Assured by Bazaar</b> · <button class="link" id="termsBtn" style="color:var(--pri);font-size:inherit">See terms</button></p>':'')+'<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
     (mine&&!isFeat(x)&&!x.payTxn?'<button class="btn" id="featBtn">Feature this listing</button>':'')+
     (mine&&x.payTxn&&!isFeat(x)?'<p class="note">Payment submitted. Waiting for approval.</p>':'')+
@@ -375,7 +392,8 @@ $("pSave").onclick=async()=>{
   const t=$("pTitle").value.trim(),p=+$("pPrice").value;
   if(!t||!p){$("postErr").textContent="Enter a title and a price.";return}
   const isCar=$("pCat").value==="Cars";
-  if(isCar&&(!$("pBrand").value||!$("pYear").value)){$("postErr").textContent="Choose the brand and year of the car.";return}
+  if(isCar&&(!$("pBrand").value||!$("pYear").value||!$("pFuel").value||!$("pTrans").value||!$("pOwners").value||!(+$("pKm").value>0))){$("postErr").textContent="For cars, fill brand, year, km driven, fuel, gearbox and owners.";return}
+  if(isCar&&$("pRto").value.trim()&&!/^[A-Za-z]{2}\d{1,2}$/.test($("pRto").value.trim())){$("postErr").textContent="Registration should look like TS02.";return}
   const isPhone=$("pCat").value==="Phones";
   if(isPhone&&!$("pPBrand").value){$("postErr").textContent="Choose the phone brand.";return}
   const files=[...$("pPhoto").files];
@@ -390,12 +408,12 @@ $("pSave").onclick=async()=>{
     $("postErr").textContent="";
   }catch(e){$("postErr").textContent="Could not read one of the photos. Try other photos.";$("pSave").disabled=false;return}
   try{
-    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:isCar?$("pBrand").value:isPhone?$("pPBrand").value:"",year:isCar?+$("pYear").value:0,ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
+    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:isCar?$("pBrand").value:isPhone?$("pPBrand").value:"",year:isCar?+$("pYear").value:0,km:isCar?+$("pKm").value:0,fuel:isCar?$("pFuel").value:"",trans:isCar?$("pTrans").value:"",owners:isCar?$("pOwners").value:"",rto:isCar?$("pRto").value.trim().toUpperCase():"",ownerId:user.uid,cat:$("pCat").value,title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",ts:Date.now()});
     let bad=0;
     for(let i=0;i<fulls.length;i++){$("postErr").textContent="Uploading photo "+(i+1)+" of "+fulls.length+"...";try{await setDoc(doc(db,"listings",r.id,"photos","p"+i),{data:fulls[i],i})}catch(e){bad++}}
     $("postErr").textContent="";
     if(bad)$("status").textContent="Some photos did not upload. Open your listing, delete it and post again.";
-    ["pTitle","pPrice","pCity","pWa","pPhoto","pBrand","pYear","pPBrand"].forEach(i=>$(i).value="");$("pCount").textContent="";$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
+    ["pTitle","pPrice","pCity","pWa","pPhoto","pBrand","pYear","pPBrand","pKm","pFuel","pTrans","pOwners","pRto"].forEach(i=>$(i).value="");$("pCount").textContent="";$("pSave").disabled=false;$("pFeat").checked=false;$("pdlg").close();
     if(want)openPay(r.id,t);
   }catch(e){$("postErr").textContent="Could not post. Check your internet connection.";$("pSave").disabled=false}
 };
@@ -430,16 +448,17 @@ $("revBody").onclick=async e=>{
   }catch(err){$("status").textContent="Could not update. Check that your account is listed as an admin."}
 };
 // ---- Ask Bazaar (smart search assistant) ----
-const STOP=new Set("show me find i want need looking look for a an the in under below above over than less more lakh lakhs lac lacs k thousand rs rupees price budget car cars phone phones mobile mobiles room rooms stay stays second hand used old new newer after before since between and to or at near my please good best cheap with of around about upto up within max min from is are there any have you do which what can get buy sell suv sedan hatchback vehicle smartphone hotel lodge hostel pg night rent verified assured".split(" "));
+const STOP=new Set("show me find i want need looking look for a an the in under below above over than less more lakh lakhs lac lacs k thousand rs rupees price budget car cars phone phones mobile mobiles room rooms stay stays second hand used old new newer after before since between and to or at near my please good best cheap with of around about upto up within max min from is are there any have you do which what can get buy sell suv sedan hatchback vehicle smartphone hotel lodge hostel pg night rent verified assured petrol diesel cng electric automatic auto manual".split(" "));
 function parseQ(raw){
   const q=" "+raw.toLowerCase().replace(/\bcity\b/g," ").replace(/,/g,"")+" ";
-  const r={cat:"",brand:"",phBrand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[],verified:/\bverified\b/.test(q),assured:/\bassured\b/.test(q)};
+  const r={cat:"",brand:"",phBrand:"",min:0,max:Infinity,ymin:0,ymax:9999,city:"",tokens:[],verified:/\bverified\b/.test(q),assured:/\bassured\b/.test(q),fuel:(q.match(/\b(petrol|diesel|cng|electric)\b/)||[])[1]||"",trans:/\b(automatic|auto)\b/.test(q)?"Automatic":/\bmanual\b/.test(q)?"Manual":""};
   if(/\b(room|rooms|stay|stays|hotel|lodge|hostel|pg|night|rent)\b/.test(q))r.cat="Stays";
   else if(/\b(phone|phones|mobile|mobiles|smartphone)\b/.test(q))r.cat="Phones";
   else if(/\b(car|cars|suv|sedan|hatchback|vehicle)\b/.test(q))r.cat="Cars";
   const cb=brandOf({title:q}),pb=phBrandOf({title:q});
   if(r.cat!=="Phones"&&r.cat!=="Stays"&&cb!=="Other"){r.brand=cb;r.cat="Cars"}
   else if(r.cat!=="Cars"&&r.cat!=="Stays"&&pb!=="Other"){r.phBrand=pb;r.cat="Phones"}
+  if(!r.cat&&(r.fuel||r.trans))r.cat="Cars";
   const yre=/(after|newer than|since|from|before|older than|till|until)?\s*\b(19[9]\d|20[0-3]\d)\b\s*(or newer|and above|onwards|or later|or older|and below)?/g;
   for(const m of [...q.matchAll(yre)]){
     const y=+m[2],pre=m[1]||"",post=m[3]||"";
@@ -472,6 +491,8 @@ function askFind(r,strict){
     if(r.phBrand&&phBrandOf(x)!==r.phBrand)return false;
     if(r.verified&&!verified.has(x.ownerId))return false;
     if(r.assured&&!isAssured(x))return false;
+    if(r.fuel&&!(x.fuel||"").toLowerCase().includes(r.fuel))return false;
+    if(r.trans&&(x.trans||"")!==r.trans)return false;
     if(!(x.price>=r.min&&x.price<=r.max))return false;
     if(r.ymin||r.ymax<9999){const yr=yearOf(x);if(!yr||yr<r.ymin||yr>r.ymax)return false}
     if(r.city&&!(x.city||"").toLowerCase().replace(/\s+/g,"").includes(r.city))return false;
@@ -488,7 +509,7 @@ function askFind(r,strict){
   }).sort((a,b)=>(isFeat(b)-isFeat(a))||(a.price-b.price));
 }
 function descQ(r){
-  let s=((r.assured?"assured ":"")+(r.verified?"verified ":"")+(r.brand||r.phBrand||"")+" "+(r.cat==="Cars"?"cars":r.cat==="Phones"?"phones":r.cat==="Stays"?"stays":"listings")).trim();
+  let s=((r.assured?"assured ":"")+(r.fuel?r.fuel+" ":"")+(r.trans?r.trans.toLowerCase()+" ":"")+(r.verified?"verified ":"")+(r.brand||r.phBrand||"")+" "+(r.cat==="Cars"?"cars":r.cat==="Phones"?"phones":r.cat==="Stays"?"stays":"listings")).trim();
   if(r.min>0&&r.max<Infinity)s+=" between "+rs(Math.round(r.min))+" and "+rs(Math.round(r.max));
   else if(r.max<Infinity)s+=" under "+rs(Math.round(r.max));
   else if(r.min>0)s+=" above "+rs(Math.round(r.min));
@@ -508,7 +529,7 @@ function askReply(raw){
   if(/verified.*(mean|badge|what)|what.*verified/.test(t))return{text:"A Verified seller has been checked by Bazaar. Look for the green tick on listings, or tick Verified only to see just those sellers."};
   const r=parseQ(raw);
   if(!r.cat&&!r.verified&&!r.assured&&!r.tokens.length&&r.max===Infinity&&r.min===0&&!r.ymin&&r.ymax===9999&&!r.city)return{text:"I did not understand that. Try something like: Swift under 5 lakh, or Samsung phone below 20000."};
-  const hasFilter=!!(r.cat||r.verified||r.assured||r.city||r.max<Infinity||r.min>0||r.ymin||r.ymax<9999);
+  const hasFilter=!!(r.cat||r.verified||r.assured||r.fuel||r.trans||r.city||r.max<Infinity||r.min>0||r.ymin||r.ymax<9999);
   let res=askFind(r,true),note="";
   if(!res.length&&r.tokens.length&&hasFilter){res=askFind(r,false);if(res.length)note=" I could not find an exact match, so these are the closest."}
   if(!res.length)return{text:"I could not find any match for "+descQ(r)+" right now. Try a higher budget or fewer details, or check again later as new listings are added."};

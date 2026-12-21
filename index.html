@@ -390,7 +390,7 @@ $("saveEdit").onclick=async()=>{
   if(!x){$("editErr").textContent="This listing is no longer available.";return}
   const title=$("eTitle").value.trim(),price=Number($("ePrice").value),km=Number($("eKm").value),rto=$("eRto").value.trim().toUpperCase();
   if(!title||!Number.isFinite(price)||price<=0||!Number.isFinite(km)||km<=0){$("editErr").textContent="Enter a title, valid price and kilometres driven.";return}
-  if(rto&&!/^[A-Z]{2}\\d{1,2}$/.test(rto)){$("editErr").textContent="Registration should look like TS02.";return}
+  if(rto&&!/^[A-Z]{2}\d{1,2}$/.test(rto)){$("editErr").textContent="Registration should look like TS02.";return}
   $("saveEdit").disabled=true;$("editErr").textContent="Saving...";
   try{
     await updateDoc(doc(db,"listings",x.id),{title,price,brand:$("eBrand").value,year:Number($("eYear").value),km,fuel:$("eFuel").value,trans:$("eTrans").value,owners:$("eOwners").value,rto,city:$("eCity").value.trim()||"Your city",updatedAt:Date.now()});

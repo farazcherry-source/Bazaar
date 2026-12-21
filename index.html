@@ -17,7 +17,17 @@ header{position:sticky;top:0;background:var(--pri);padding:calc(10px + env(safe-
 .logo{font-size:24px;font-weight:700;color:#fff}.logo b{color:var(--hl)}
 .link{background:none;border:0;color:#fff;font:inherit;text-decoration:underline;cursor:pointer}
 #q{width:100%;margin-top:8px;padding:11px;border:0;border-radius:6px;font:inherit;background:#fff;color:#16213a}
-.wrap{max-width:600px;margin:0 auto;padding:12px 14px 90px}
+.wrap{max-width:760px;margin:0 auto;padding:12px 14px 90px}
+.hero{background:var(--pri);color:#fff;border-radius:14px;padding:22px 18px;margin:8px 0 16px}
+.hero h1{font-size:clamp(26px,6vw,38px);line-height:1.18;margin:0 0 8px}
+.hero p{margin:0 0 14px;color:#eef2ff}
+.hero-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hero-actions .btn{margin:0;background:#fff;color:#16213a}
+.hero-actions .btn.sell{background:var(--hl);color:#16213a}
+.section-title{font-size:20px;margin:18px 0 10px}
+.brand-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.brand-btn{border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);padding:12px 6px;font:inherit;font-size:14px;cursor:pointer}
+@media(min-width:560px){.brand-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
 .chip{flex:none;padding:8px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;font:inherit;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -55,7 +65,10 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <input id="q" type="search" placeholder="Search cars by model, brand or city" aria-label="Search">
 </header>
 <div class="wrap">
-  <button class="btn gh" id="askBtn" style="margin:0 0 10px">Ask Bazaar: tell me what you need</button>
+  <section class="hero"><h1>Find your next car in Karimnagar.</h1><p>Explore quality pre-owned cars near you.</p><div class="hero-actions"><button class="btn" id="exploreCars">Explore cars</button><button class="btn sell" id="heroSell">+ Sell your car</button></div></section>
+  <button class="btn gh" id="askBtn" style="margin:0 0 10px">Ask Cars Bazaar: tell me what you need</button>
+  <h2 class="section-title">Popular brands</h2><div class="brand-grid" id="popularBrands"></div>
+  <h2 class="section-title">Latest used cars</h2>
   <div class="chips" id="chips" role="group" aria-label="Category"></div>
   <div id="carFilters" style="display:none;margin:4px 0 6px">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
@@ -100,7 +113,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 </dialog>
 
 <dialog id="ask">
-  <div style="font-size:22px;font-weight:700">Ask Bazaar</div>
+  <div style="font-size:22px;font-weight:700">Ask Cars Bazaar</div>
   <p class="note" style="margin:4px 0 0">Tell me what you need and I will search the listings for you.</p>
   <div id="askLog" style="max-height:44vh;overflow:auto;margin:10px 0"></div>
   <div style="display:flex;gap:6px"><input id="askIn" placeholder="e.g. Swift under 5 lakh" aria-label="Ask a question"><button class="btn" id="askGo" style="width:auto;margin:0">Ask</button></div>
@@ -176,6 +189,11 @@ let listings=[],cat="All Cars",user=null,isAdmin=false,payId=null,favs=[],verifi
 try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
 
+const popular=["Maruti Suzuki","Hyundai","Tata","Toyota","Honda","Kia"];
+$("popularBrands").innerHTML=popular.map(b=>'<button class="brand-btn" data-brand="'+esc(b)+'">'+esc(b)+'</button>').join("");
+$("popularBrands").onclick=e=>{const b=e.target.closest("[data-brand]");if(!b)return;cat="All Cars";chips();$("fBrand").value=b.dataset.brand;render();$("list").scrollIntoView({behavior:"smooth",block:"start"})};
+$("exploreCars").onclick=()=>$("list").scrollIntoView({behavior:"smooth",block:"start"});
+$("heroSell").onclick=()=>$("post").click();
 $("featLabel").textContent="Feature this listing for "+rs(PRICE)+". It shows at the top with a gold tag for "+DAYS+" days. You pay by UPI after posting.";
 $("payHow").innerHTML="<li>Open PhonePe, Google Pay, Paytm or any UPI app.</li><li>Choose <b>Pay to UPI ID</b> or <b>Pay to mobile number</b>.</li><li>Pay exactly <b>"+rs(PRICE)+"</b> to the UPI ID below.</li><li>Copy the <b>transaction ID</b> from the payment result and enter it here.</li>";
 $("upiId").textContent=UPI_ID;

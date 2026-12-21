@@ -1,7 +1,7 @@
 {
-  "name": "Bazaar",
-  "short_name": "Bazaar",
-  "description": "Buy and sell used cars, phones and stays near you.",
+  "name": "Cars Bazaar",
+  "short_name": "Cars Bazaar",
+  "description": "Buy and sell used cars near you on Cars Bazaar.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

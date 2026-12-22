@@ -228,6 +228,7 @@ const rs=n=>"Rs "+Number(n).toLocaleString("en-IN");
 const CATS=["All Cars","Saved"],ICON={Cars:"🚗"},COL={Cars:"#dbe6ff"};
 let listings=[],cat="All Cars",user=null,isAdmin=false,payId=null,favs=[],verified=new Set(),assured=new Set(),assuranceText="";
 let editingListingId=null;
+const adminPreviewedCars=new Set();
 try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
 
@@ -362,7 +363,7 @@ $("adminReviewClose").onclick=()=>$("adminReview").close();
 function showAdminReview(){
   if(!user||!isAdmin)return;
   const pending=listings.filter(x=>x.cat==="Cars"&&x.status==="pending").sort((a,b)=>(a.ts||0)-(b.ts||0));
-  $("adminReviewList").innerHTML=pending.length?pending.map(x=>'<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0"><b>'+esc(x.title)+'</b><div class="m">'+rs(x.price)+' · '+esc(x.city||"")+'</div><div class="m">Seller: '+esc(x.ownerId||"")+'</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-approve-car="'+esc(x.id)+'">Approve</button><button class="btn bad" data-reject-car="'+esc(x.id)+'">Reject</button></div></div>').join(""):'<div class="empty">No car listings are waiting for approval.</div>';
+  $("adminReviewList").innerHTML=pending.length?pending.map(x=>{const checked=adminPreviewedCars.has(x.id);return '<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0"><b>'+esc(x.title)+'</b><div class="m">'+rs(x.price)+' · '+esc(x.city||"")+'</div><div class="m">Seller: '+esc(x.ownerId||"")+'</div><button class="btn gh" data-view-car="'+esc(x.id)+'">View listing & photos</button><div class="m" style="margin-top:6px">'+(checked?'✓ Listing opened for review':'Open the listing before approving')+'</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-approve-car="'+esc(x.id)+'" '+(checked?'':'disabled')+'>Approve</button><button class="btn bad" data-reject-car="'+esc(x.id)+'">Reject</button></div></div>'}).join(""):'<div class="empty">No car listings are waiting for approval.</div>';
   $("adminReview").showModal();
 }
 $("adminDashboardClose").onclick=()=>$("adminDashboard").close();
@@ -391,10 +392,13 @@ $("dashActive").onclick=()=>{
 // Admin review is opened from the private dashboard.
 $("adminReviewList").onclick=async e=>{
   if(!user||!isAdmin)return;
+  const v=e.target.closest("[data-view-car]");
+  if(v){const id=v.dataset.viewCar;const item=document.createElement("button");item.className="item";item.dataset.id=id;$("list").appendChild(item);item.click();item.remove();adminPreviewedCars.add(id);v.textContent="Listing opened";const status=v.parentElement.querySelector(".m");if(status)status.textContent="✓ Listing opened for review";const approve=v.parentElement.querySelector("[data-approve-car]");if(approve)approve.disabled=false;return}
   const a=e.target.closest("[data-approve-car]"),r=e.target.closest("[data-reject-car]");
   const id=a?.dataset.approveCar||r?.dataset.rejectCar;if(!id)return;
+  if(a&&!adminPreviewedCars.has(id))return;
   const b=a||r;b.disabled=true;
-  try{await updateDoc(doc(db,"listings",id),{status:a?"approved":"rejected",reviewedAt:Date.now(),reviewedBy:user.uid});showAdminReview()}
+  try{await updateDoc(doc(db,"listings",id),{status:a?"approved":"rejected",reviewedAt:Date.now(),reviewedBy:user.uid});adminPreviewedCars.delete(id);showAdminReview()}
   catch(err){b.disabled=false;b.textContent="Could not update — check Firebase rules"}
 };
 $("cancelEdit").onclick=()=>$("sellerEdit").close();

@@ -45,7 +45,7 @@ header{position:sticky;top:0;background:var(--pri);padding:calc(10px + env(safe-
 select,input{padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink);font:inherit;width:100%}
 .bar select{width:auto;padding:6px}
 .rowc{position:relative}
-.item{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+.item{display:flex;gap:12px;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
 .item.feat{border-color:var(--hl);box-shadow:0 0 0 1px var(--hl)}
 .pic{flex:none;width:84px;height:84px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:38px}
 .t{font-weight:700;margin-bottom:2px}.p{font-size:20px;font-weight:700;color:var(--pri)}.m{color:var(--mute);font-size:14px}
@@ -300,6 +300,21 @@ const carTags=x=>[x.km?Number(x.km).toLocaleString("en-IN")+" km":"",x.fuel,x.tr
 const pills=a=>a.map(t=>'<span style="display:inline-block;border:1px solid var(--line);border-radius:14px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px">'+esc(t)+'</span>').join("");
 const isAssured=x=>!!assuranceText.trim()&&assured.has(x.id);
 const isFeat=x=>(x.featuredUntil||0)>Date.now();
+const baseTitle="Used Cars in Karimnagar | Buy & Sell Cars - Cars Bazaar";
+function setCarSeo(x){
+  const title=x?((x.title||"Used Car")+" for Sale in "+(x.city||"Karimnagar")+" | Cars Bazaar"):baseTitle;
+  const desc=x?("View this "+(yearOf(x)?yearOf(x)+" ":"")+(x.title||"used car")+" for sale in "+(x.city||"Karimnagar")+". Price: "+rs(x.price)+". Contact the seller on WhatsApp through Cars Bazaar."): "Find used cars for sale in Karimnagar on Cars Bazaar. Explore pre-owned cars, compare listings, and contact local sellers directly on WhatsApp. Listing your car is free during launch.";
+  document.title=title;
+  const m=document.querySelector('meta[name="description"]');if(m)m.content=desc;
+  const link=document.querySelector('link[rel="canonical"]');if(link)link.href=x?location.origin+"/?car="+encodeURIComponent(x.id):location.origin+"/";
+}
+function openCarById(id){
+  const x=listings.find(y=>y.id===id&&y.cat==="Cars"&&(y.status==="approved"||!y.status)&&y.status!=="sold");
+  if(!x)return false;
+  const link=[...document.querySelectorAll('.item[data-id]')].find(el=>el.dataset.id===id);
+  if(link)link.click();
+  return true;
+}
 function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join("")}
 function render(){
   $("carFilters").style.display=cat==="All Cars"?"block":"none";if(cat==="All Cars")buildBrands();
@@ -311,7 +326,7 @@ function render(){
   a.sort((x,y)=>s==="lo"?x.price-y.price:s==="hi"?y.price-x.price:s==="new"?y.ts-x.ts:(isFeat(y)-isFeat(x))||(y.ts-x.ts));
   $("count").textContent=a.length+" listings";
   if(!a.length){$("list").innerHTML='<div class="empty">'+(cat==="Saved"?"Nothing saved yet. Tap the heart on a listing.":"No listings yet. Tap Sell or list to post the first one.")+'</div>';return}
-  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><button class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+(verified.has(x.ownerId)?' <span class="vtag">✓ Verified</span>':'')+(isAssured(x)?' <span class="atag">★ Assured by Bazaar</span>':'')+'</div><div class="p">'+priceTxt(x)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+(x.cat==="Cars"?[yearOf(x)||"",brandOf(x)].filter(Boolean).join(" · ")+" · ":x.cat==="Phones"?phBrandOf(x)+" · ":"")+esc(x.city)+'</div>'+(x.cat==="Cars"?((carTags(x).length?'<div style="margin-top:3px">'+pills(carTags(x))+'</div>':'')+(x.price>=100000?'<div class="m">EMI from about '+rs(emiOf(x.price))+'/month*</div>':'')):'<div class="m">'+esc(x.meta)+'</div>')+'</div></button>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
+  $("list").innerHTML=a.map(x=>{const f=favs.includes(x.id);return '<div class="rowc"><a class="item'+(isFeat(x)?' feat':'')+'" data-id="'+esc(x.id)+'" href="/?car='+encodeURIComponent(x.id)+'"><div class="pic" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':(ICON[x.cat]||""))+'</div><div><div class="t">'+esc(x.title)+(verified.has(x.ownerId)?' <span class="vtag">✓ Verified</span>':'')+(isAssured(x)?' <span class="atag">★ Assured by Bazaar</span>':'')+'</div><div class="p">'+priceTxt(x)+(x.cat==="Stays"?' <span class="m">/ night</span>':'')+'</div><div class="m">'+(x.cat==="Cars"?[yearOf(x)||"",brandOf(x)].filter(Boolean).join(" · ")+" · ":x.cat==="Phones"?phBrandOf(x)+" · ":"")+esc(x.city)+'</div>'+(x.cat==="Cars"?((carTags(x).length?'<div style="margin-top:3px">'+pills(carTags(x))+'</div>':'')+(x.price>=100000?'<div class="m">EMI from about '+rs(emiOf(x.price))+'/month*</div>':'')):'<div class="m">'+esc(x.meta)+'</div>')+'</div></a>'+(isFeat(x)?'<span class="tag">Featured</span>':'')+'<button class="heart" data-h="'+esc(x.id)+'" aria-pressed="'+f+'" aria-label="Save listing">'+(f?'♥':'♡')+'</button></div>'}).join("");
 }
 chips();render();
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cat=b.dataset.c;chips();render()};
@@ -329,7 +344,7 @@ if(db){
   onSnapshot(collection(db,"verified"),s=>{verified=new Set(s.docs.map(d=>d.id));render()},()=>{});
   onSnapshot(query(collection(db,"listings"),orderBy("ts","desc"),limit(200)),snap=>{
     listings=snap.docs.map(d=>({id:d.id,...d.data()}));
-    $("status").textContent="";render();if($("rev").open)reviewList();
+    $("status").textContent="";render();if($("rev").open)reviewList();const requestedCar=new URLSearchParams(location.search).get("car");if(requestedCar)openCarById(requestedCar);
   },()=>{$("status").textContent="Could not load listings. Check your internet connection and the Firebase setup."});
   onAuthStateChanged(auth,async u=>{
     user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("myListingsBtn").style.display=u?"inline-block":"none";$("review").style.display="none";$("termsEdit").style.display="none";
@@ -344,8 +359,11 @@ $("list").onclick=e=>{
   const h=e.target.closest("[data-h]");
   if(h){const i=favs.indexOf(h.dataset.h);i>-1?favs.splice(i,1):favs.push(h.dataset.h);saveFavs();render();return}
   const b=e.target.closest(".item");if(!b)return;
+  if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
   const x=listings.find(y=>y.id===b.dataset.id);if(!x)return;
-  const msg="Hi, I saw your car on Cars Bazaar: "+x.title+" ("+rs(x.price)+") in "+(x.city||"Karimnagar")+". Is it still available? Listing: "+window.location.href.split("#")[0];
+  history.pushState({car:x.id},"",location.origin+"/?car="+encodeURIComponent(x.id));setCarSeo(x);
+  const msg="Hi, I saw your car on Cars Bazaar: "+x.title+" ("+rs(x.price)+") in "+(x.city||"Karimnagar")+". Is it still available? Listing: "+location.origin+"/?car="+encodeURIComponent(x.id);
   const mine=user&&x.ownerId===user.uid;
   $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+(x.cat==="Cars"?'<h3 style="margin:16px 0 6px">Car details</h3><div class="car-facts">'+[['Brand',brandOf(x)],['Year',yearOf(x)||"Not provided"],['Kilometres driven',x.km?Number(x.km).toLocaleString("en-IN")+" km":"Not provided"],['Fuel',x.fuel||"Not provided"],['Transmission',x.trans||"Not provided"],['Ownership',x.owners||"Not provided"],['Registration area',x.rto||"Not provided"]].map(v=>'<div class="car-fact"><strong>'+esc(v[0])+'</strong><span>'+esc(v[1])+'</span></div>').join("")+'</div><p class="detail-note">Before buying, check the original RC, insurance, service history and vehicle condition. Confirm the details with the seller.</p>':'')+(x.cat==="Cars"&&x.price>=100000?'<p class="m" style="margin-top:8px">Estimated EMI: about <b>'+rs(emiOf(x.price))+'/month</b> for '+(EMI_MONTHS/12)+' years with '+Math.round(EMI_DOWN*100)+'% down payment at '+EMI_RATE+'% a year. This is only an estimate, not a loan offer. Your lender sets the real rate.</p>':'')+
     (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+(isAssured(x)?'<p class="m"><b style="color:#7c3aed">★ Assured by Bazaar</b> · <button class="link" id="termsBtn" style="color:var(--pri);font-size:inherit">See terms</button></p>':'')+(x.cat==="Cars"&&/^91[6-9]\d{9}$/.test((x.wa||"").replace(/\D/g,""))?'<a class="btn alt" id="wa" href="#">Contact seller on WhatsApp</a>':'<p class="note">WhatsApp contact is not available for this older listing. Please check back later.</p>')+
@@ -374,7 +392,9 @@ $("list").onclick=e=>{
     bb0.innerHTML='<div style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:6px">'+imgs.map((u,i)=>'<img src="'+esc(u)+'" alt="Car photo '+(i+1)+' of '+imgs.length+'" style="flex:0 0 100%;width:100%;height:260px;object-fit:cover;scroll-snap-align:center;border-radius:7px">').join("")+'</div><div class="m" style="font-size:13px;padding:6px 0;text-align:center">Swipe to view photos · '+imgs.length+' photos</div>';
   }).catch(()=>{})}
 };
-$("detClose").onclick=()=>$("det").close();
+$("detClose").onclick=()=>{$("det").close();history.pushState({},"",location.pathname);setCarSeo(null)};
+$("det").addEventListener("close",()=>{if(new URLSearchParams(location.search).has("car")){history.replaceState({},"",location.pathname);setCarSeo(null)}});
+window.addEventListener("popstate",()=>{const id=new URLSearchParams(location.search).get("car");if(id){openCarById(id)}else{$("det").close();setCarSeo(null)}});
 
 $("sellerClose").onclick=()=>$("sellerDash").close();
 $("adminReviewClose").onclick=()=>$("adminReview").close();

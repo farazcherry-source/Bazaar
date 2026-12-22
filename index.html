@@ -205,7 +205,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <label for="pPrice" id="pPriceL">Price</label><input id="pPrice" type="number" inputmode="numeric">
   <label for="pCity">City</label><input id="pCity" placeholder="Hyderabad">
   <label for="pWa">WhatsApp number (required, with country code)</label><input id="pWa" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="16" placeholder="919999999999"><p class="note">Required. Enter 10 digits or 91 followed by your 10-digit Indian mobile number. This number will be shown to buyers so they can contact you on WhatsApp.</p>
-  <label for="pPhoto">Photos (3 to 5)</label><input id="pPhoto" type="file" accept="image/*" multiple>
+  <label for="pPhoto">Car photos (8 to 10, including interior)</label><input id="pPhoto" type="file" accept="image/*" multiple>
   <div class="m" id="pCount"></div>
   <div class="chk"><input type="checkbox" id="pFeat"><label for="pFeat" style="margin:0;color:var(--ink)" id="featLabel"></label></div>
   <div class="err" id="postErr" role="alert"></div>
@@ -270,7 +270,7 @@ try{
   const app=initializeApp(FIREBASE_CONFIG);auth=getAuth(app);db=getFirestore(app);storage=getStorage(app);
 }catch(e){$("status").textContent="Firebase is not set up yet. See SETUP.md."}
 
-const MIN_PHOTOS=3,MAX_PHOTOS=5;
+const MIN_PHOTOS=8,MAX_PHOTOS=10;
 const imgOk=u=>typeof u==="string"&&(u.startsWith("https://")||u.startsWith("data:image/jpeg;base64,"));
 const BRANDS=["Maruti Suzuki","Hyundai","Tata","Mahindra","Honda","Toyota","Kia","Renault","Ford","Volkswagen","Skoda","MG","Nissan","Other"];
 const BR_KEYS=[["Maruti Suzuki",/maru[t]?hi|maruti|suzuki|swift|baleno|alto|wagon|dzire|ertiga|brezza|ciaz|celerio|ignis|s-presso|eeco/],["Hyundai",/hyundai|creta|i20|i10|venue|verna|santro|alcazar|aura/],["Tata",/\btata\b|nexon|harrier|punch|safari|altroz|tiago|tigor|indica|indigo/],["Mahindra",/mahindra|xuv|scorpio|thar|bolero|marazzo|kuv/],["Honda",/honda|\bcity\b|amaze|jazz|wr-v|brio/],["Toyota",/toyota|innova|fortuner|etios|glanza|corolla|yaris|hyryder/],["Kia",/\bkia\b|seltos|sonet|carens/],["Renault",/renault|kwid|duster|triber|kiger/],["Ford",/\bford\b|ecosport|figo|endeavour|aspire/],["Volkswagen",/volkswagen|\bvw\b|polo|vento|virtus|taigun/],["Skoda",/skoda|rapid|kushaq|slavia|octavia/],["MG",/\bmg\b|hector|astor/],["Nissan",/nissan|magnite|micra|sunny/]];

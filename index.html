@@ -388,7 +388,7 @@ $("dashActive").onclick=()=>{
   cat="All Cars";chips();$("q").value="";$("sort").value="new";render();
   $("list").scrollIntoView({behavior:"smooth",block:"start"});
 };
-$("adminReviewBtn").onclick=showAdminReview;
+// Admin review is opened from the private dashboard.
 $("adminReviewList").onclick=async e=>{
   if(!user||!isAdmin)return;
   const a=e.target.closest("[data-approve-car]"),r=e.target.closest("[data-reject-car]");

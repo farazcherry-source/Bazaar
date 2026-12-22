@@ -308,11 +308,28 @@ function setCarSeo(x){
   const m=document.querySelector('meta[name="description"]');if(m)m.content=desc;
   const link=document.querySelector('link[rel="canonical"]');if(link)link.href=x?location.origin+"/?car="+encodeURIComponent(x.id):location.origin+"/";
 }
-function openCarById(id){
-  const x=listings.find(y=>y.id===id&&y.cat==="Cars"&&(y.status==="approved"||!y.status)&&y.status!=="sold");
-  if(!x)return false;
-  const link=[...document.querySelectorAll('.item[data-id]')].find(el=>el.dataset.id===id);
-  if(link)link.click();
+async function openCarById(id){
+  let x=listings.find(y=>y.id===id);
+  // The listing may be outside the homepage's latest-200 query. Fetch it directly by ID.
+  if(!x){
+    try{
+      const snap=await getDoc(doc(db,"listings",id));
+      if(snap.exists())x={id:snap.id,...snap.data()};
+    }catch(e){
+      $("status").textContent="Could not open this car. Please check your connection and try again.";
+      return false;
+    }
+  }
+  // Never expose pending, rejected, sold, or non-car listings through a shared URL.
+  if(!x||x.cat!=="Cars"||(x.status&&x.status!=="approved")||x.status==="sold"){
+    $("status").textContent="This car listing is unavailable or is no longer active.";
+    return false;
+  }
+  if(!listings.some(y=>y.id===id))listings.push(x);
+  // Trigger the same detail-opening flow even when filters hide the card.
+  const link=document.createElement("a");
+  link.className="item";link.dataset.id=id;link.href="/?car="+encodeURIComponent(id);
+  link.style.display="none";$("list").appendChild(link);link.click();link.remove();
   return true;
 }
 function chips(){$("chips").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join("")}

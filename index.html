@@ -156,6 +156,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
     <div><label for="eRto">Registration (RTO)</label><input id="eRto" maxlength="4" placeholder="TS02"></div>
   </div>
   <label for="eCity">City</label><input id="eCity">
+  <label for="eWa">WhatsApp number (required)</label><input id="eWa" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="919999999999"><p class="note">Enter 10 digits or 91 followed by your 10-digit Indian mobile number. Buyers can see this number.</p>
   <div class="err" id="editErr" role="alert"></div>
   <button class="btn" id="saveEdit">Save changes</button>
   <button class="btn gh" id="cancelEdit">Cancel</button>
@@ -383,7 +384,7 @@ $("sellerList").onclick=async e=>{
     editingListingId=x.id;
     $("eTitle").value=x.title||"";$("eBrand").value=brandOf(x);$("eYear").value=String(yearOf(x)||new Date().getFullYear());
     $("eKm").value=x.km||"";$("ePrice").value=x.price||"";$("eFuel").value=x.fuel||"Petrol";$("eTrans").value=x.trans||"Manual";
-    $("eOwners").value=x.owners||"1st owner";$("eRto").value=x.rto||"";$("eCity").value=x.city||"";
+    $("eOwners").value=x.owners||"1st owner";$("eRto").value=x.rto||"";$("eCity").value=x.city||"";$("eWa").value=x.wa||"";
     $("editErr").textContent="";$("sellerDash").close();$("sellerEdit").showModal();return;
   }
   if(toggle){
@@ -404,11 +405,14 @@ $("saveEdit").onclick=async()=>{
   const x=listings.find(y=>y.id===editingListingId&&y.ownerId===user?.uid);
   if(!x){$("editErr").textContent="This listing is no longer available.";return}
   const title=$("eTitle").value.trim(),price=Number($("ePrice").value),km=Number($("eKm").value),rto=$("eRto").value.trim().toUpperCase();
+  const waRaw=$("eWa").value.replace(/\D/g,"");
+  const wa=waRaw.length===10?"91"+waRaw:waRaw;
+  if(!/^91[6-9]\d{9}$/.test(wa)){$("editErr").textContent="Enter a valid Indian WhatsApp number: 10 digits or 91 followed by 10 digits.";return}
   if(!title||!Number.isFinite(price)||price<=0||!Number.isFinite(km)||km<=0){$("editErr").textContent="Enter a title, valid price and kilometres driven.";return}
   if(rto&&!/^[A-Z]{2}\d{1,2}$/.test(rto)){$("editErr").textContent="Registration should look like TS02.";return}
   $("saveEdit").disabled=true;$("editErr").textContent="Saving...";
   try{
-    await updateDoc(doc(db,"listings",x.id),{title,price,brand:$("eBrand").value,year:Number($("eYear").value),km,fuel:$("eFuel").value,trans:$("eTrans").value,owners:$("eOwners").value,rto,city:$("eCity").value.trim()||"Your city",updatedAt:Date.now()});
+    await updateDoc(doc(db,"listings",x.id),{title,price,brand:$("eBrand").value,year:Number($("eYear").value),km,fuel:$("eFuel").value,trans:$("eTrans").value,owners:$("eOwners").value,rto,city:$("eCity").value.trim()||"Your city",wa,updatedAt:Date.now()});
     $("sellerEdit").close();showSellerListings();
   }catch(err){console.error("Cars Bazaar listing update failed:",err);$("editErr").textContent="Could not save ("+((err&&err.code)||"unknown")+"). Please send this error code to support."}
   $("saveEdit").disabled=false;

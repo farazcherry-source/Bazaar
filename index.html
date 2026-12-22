@@ -103,10 +103,6 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 
 <dialog id="auth">
   <div style="font-size:22px;font-weight:700">Sign in to sell</div>
-  <label for="ph">Mobile number</label><input id="ph" type="tel" inputmode="tel" placeholder="9876543210" autocomplete="tel">
-  <button class="btn" id="sendCode">Send code by SMS</button>
-  <div id="codeBox" style="display:none"><label for="otp">6-digit code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code"><button class="btn alt" id="verify">Verify and sign in</button></div>
-  <div id="recaptcha"></div>
   <button class="btn gh" id="googleBtn">Continue with Google</button>
   <p class="note" style="margin-top:18px">Or use email</p>
   <label for="em">Email</label><input id="em" type="email" autocomplete="email">
@@ -207,7 +203,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,RecaptchaVerifier,signInWithPhoneNumber,PhoneAuthProvider,signInWithCredential,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,addDoc,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getStorage,ref,uploadBytes,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 import {FIREBASE_CONFIG,UPI_ID,PRICE,DAYS} from "./config.js";
@@ -438,38 +434,6 @@ $("authClose").onclick=()=>$("auth").close();
 $("googleBtn").onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider());$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
 $("signin").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
 $("signup").onclick=async()=>{try{await createUserWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
-
-// ---- Phone login ----
-const native=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-const FA=native?window.Capacitor.Plugins.FirebaseAuthentication:null;
-let verId=null,confirmation=null,verifier=null;
-const phoneNum=()=>{let p=$("ph").value.replace(/[\s-]/g,"");if(!p.startsWith("+"))p="+91"+p.replace(/^0+/,"");return p};
-$("sendCode").onclick=async()=>{
-  $("authErr").textContent="";
-  const p=phoneNum();
-  if(!/^\+\d{10,14}$/.test(p)){$("authErr").textContent="Enter a valid mobile number.";return}
-  try{
-    if(native){
-      await FA.removeAllListeners();
-      await FA.addListener("phoneCodeSent",e=>{verId=e.verificationId;$("codeBox").style.display="block"});
-      await FA.addListener("phoneVerificationFailed",e=>{$("authErr").textContent="Could not send the code. "+((e&&e.message)||"")});
-      await FA.signInWithPhoneNumber({phoneNumber:p});
-    }else{
-      if(!verifier)verifier=new RecaptchaVerifier(auth,"recaptcha",{size:"invisible"});
-      confirmation=await signInWithPhoneNumber(auth,p,verifier);
-      $("codeBox").style.display="block";
-    }
-  }catch(e){$("authErr").textContent=authErr(e)}
-};
-$("verify").onclick=async()=>{
-  const code=$("otp").value.trim();
-  if(code.length<6){$("authErr").textContent="Enter the 6-digit code.";return}
-  try{
-    if(native)await signInWithCredential(auth,PhoneAuthProvider.credential(verId,code));
-    else await confirmation.confirm(code);
-    $("auth").close();
-  }catch(e){$("authErr").textContent="That code did not work. Check it and try again. ("+((e&&e.code)||"error")+")"}
-};
 
 // ---- Photos ----
 function shrink(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),"image/jpeg",.78)};im.src=r.result};r.readAsDataURL(file)})}

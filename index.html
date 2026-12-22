@@ -66,7 +66,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
 </head>
 <body>
 <header>
-  <div class="hrow"><div class="logo">Cars <b>Bazaar</b></div><div style="display:flex;gap:10px;align-items:center"><button class="link" id="adminReviewBtn" style="display:none">Review cars</button><button class="link" id="myListingsBtn" style="display:none">My listings</button><button class="link" id="authBtn">Sign in</button></div></div>
+  <div class="hrow"><div class="logo">Cars <b>Bazaar</b></div><div style="display:flex;gap:10px;align-items:center"><button class="link" id="adminDashboardBtn" style="display:none">Admin dashboard</button><button class="link" id="myListingsBtn" style="display:none">My listings</button><button class="link" id="authBtn">Sign in</button></div></div>
   <input id="q" type="search" placeholder="Search cars by model, brand or city" aria-label="Search">
 </header>
 <div class="wrap">
@@ -135,6 +135,19 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   <p class="note">Manage the cars posted from your account. Sold cars will no longer appear in public search.</p>
   <div id="sellerList"></div>
   <button class="btn gh" id="sellerClose">Close</button>
+</dialog>
+<dialog id="adminDashboard">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:22px;font-weight:700">Cars Bazaar Admin</div><span class="vtag">ADMIN</span></div>
+  <p class="note">Private control centre · Karimnagar</p>
+  <div id="adminStats" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div>
+  <h3 style="margin:16px 0 6px">Listing management</h3>
+  <button class="btn" id="dashPending">Pending approval</button>
+  <button class="btn gh" id="dashActive">View active listings</button>
+  <button class="btn gh" id="dashFeatured">Featured payments</button>
+  <h3 style="margin:16px 0 6px">Sellers & enquiries</h3>
+  <div id="adminSellerSummary" class="note"></div>
+  <div class="detail-note">Buyer enquiries currently go directly to sellers through WhatsApp, so Cars Bazaar does not have an in-site enquiry inbox or enquiry count.</div>
+  <button class="btn gh" id="adminDashboardClose">Close dashboard</button>
 </dialog>
 <dialog id="adminReview"><div style="font-size:22px;font-weight:700">Car listings awaiting approval</div><p class="note">Approve a listing to make it visible to everyone. Reject listings that should not be published.</p><div id="adminReviewList"></div><button class="btn gh" id="adminReviewClose">Close</button></dialog>
 
@@ -302,8 +315,8 @@ if(db){
   onAuthStateChanged(auth,async u=>{
     user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("myListingsBtn").style.display=u?"inline-block":"none";$("review").style.display="none";$("termsEdit").style.display="none";
     if(u){let why="";try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin){$("review").style.display="block";$("termsEdit").style.display="block"}}catch(e){why=" Error: "+((e&&e.code)||"unknown")+"."}
-      $("adminReviewBtn").style.display=isAdmin?"inline-block":"none";$("who").textContent="Signed in as "+(u.email||u.phoneNumber||"unknown")+". Admin: "+(isAdmin?"yes":"no")+"."+why+" Your ID: "+u.uid}
-    else {$("who").textContent="";$("adminReviewBtn").style.display="none"}
+      $("adminDashboardBtn").style.display=isAdmin?"inline-block":"none";$("who").textContent="Signed in as "+(u.email||u.phoneNumber||"unknown")+". Admin: "+(isAdmin?"yes":"no")+"."+why+" Your ID: "+u.uid}
+    else {$("who").textContent="";$("adminDashboardBtn").style.display="none";if($("adminDashboard").open)$("adminDashboard").close()}
     render();
   });
 }
@@ -352,6 +365,29 @@ function showAdminReview(){
   $("adminReviewList").innerHTML=pending.length?pending.map(x=>'<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0"><b>'+esc(x.title)+'</b><div class="m">'+rs(x.price)+' · '+esc(x.city||"")+'</div><div class="m">Seller: '+esc(x.ownerId||"")+'</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-approve-car="'+esc(x.id)+'">Approve</button><button class="btn bad" data-reject-car="'+esc(x.id)+'">Reject</button></div></div>').join(""):'<div class="empty">No car listings are waiting for approval.</div>';
   $("adminReview").showModal();
 }
+$("adminDashboardClose").onclick=()=>$("adminDashboard").close();
+function showAdminDashboard(){
+  if(!user||!isAdmin)return;
+  const cars=listings.filter(x=>x.cat==="Cars");
+  const pending=cars.filter(x=>x.status==="pending");
+  const active=cars.filter(x=>(x.status==="approved"||!x.status)&&x.status!=="sold");
+  const rejected=cars.filter(x=>x.status==="rejected");
+  const sold=cars.filter(x=>x.status==="sold");
+  const featured=cars.filter(x=>x.payTxn&&!isFeat(x));
+  const sellers=new Set(cars.map(x=>x.ownerId).filter(Boolean));
+  const stat=(label,value)=>'<div class="car-fact"><strong>'+label+'</strong><span style="font-size:24px">'+value+'</span></div>';
+  $("adminStats").innerHTML=stat("Total car listings",cars.length)+stat("Pending approval",pending.length)+stat("Active listings",active.length)+stat("Featured payments",featured.length)+stat("Sold cars",sold.length)+stat("Rejected listings",rejected.length);
+  $("adminSellerSummary").innerHTML='<b>'+sellers.size+'</b> unique sellers have posted cars so far.';
+  $("adminDashboard").showModal();
+}
+$("adminDashboardBtn").onclick=showAdminDashboard;
+$("dashPending").onclick=()=>{ $("adminDashboard").close();showAdminReview(); };
+$("dashFeatured").onclick=()=>{ $("adminDashboard").close();reviewList();$("rev").showModal(); };
+$("dashActive").onclick=()=>{
+  $("adminDashboard").close();
+  cat="All Cars";chips();$("q").value="";$("sort").value="new";render();
+  $("list").scrollIntoView({behavior:"smooth",block:"start"});
+};
 $("adminReviewBtn").onclick=showAdminReview;
 $("adminReviewList").onclick=async e=>{
   if(!user||!isAdmin)return;

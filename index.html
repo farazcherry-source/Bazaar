@@ -176,7 +176,7 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
   </div>
   <label for="pPrice" id="pPriceL">Price</label><input id="pPrice" type="number" inputmode="numeric">
   <label for="pCity">City</label><input id="pCity" placeholder="Hyderabad">
-  <label for="pWa">WhatsApp number with country code</label><input id="pWa" inputmode="numeric" placeholder="919999999999">
+  <label for="pWa">WhatsApp number (required, with country code)</label><input id="pWa" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="16" placeholder="919999999999"><p class="note">Required. Enter 10 digits or 91 followed by your 10-digit Indian mobile number. This number will be shown to buyers so they can contact you on WhatsApp.</p>
   <label for="pPhoto">Photos (3 to 5)</label><input id="pPhoto" type="file" accept="image/*" multiple>
   <div class="m" id="pCount"></div>
   <div class="chk"><input type="checkbox" id="pFeat"><label for="pFeat" style="margin:0;color:var(--ink)" id="featLabel"></label></div>
@@ -316,15 +316,15 @@ $("list").onclick=e=>{
   if(h){const i=favs.indexOf(h.dataset.h);i>-1?favs.splice(i,1):favs.push(h.dataset.h);saveFavs();render();return}
   const b=e.target.closest(".item");if(!b)return;
   const x=listings.find(y=>y.id===b.dataset.id);if(!x)return;
-  const msg="Hi, I saw your car on Cars Bazaar: "+x.title+" ("+rs(x.price)+"). Is it still available?";
+  const msg="Hi, I saw your car on Cars Bazaar: "+x.title+" ("+rs(x.price)+") in "+(x.city||"Karimnagar")+". Is it still available? Listing: "+window.location.href.split("#")[0];
   const mine=user&&x.ownerId===user.uid;
   $("detBody").innerHTML='<div class="big" id="bigBox" style="background:'+(COL[x.cat]||"#eee")+'">'+(imgOk(x.photo)?'<img src="'+esc(x.photo)+'" alt="" style="width:calc(100% + 52px);margin:-26px;height:280px;object-fit:cover;display:block">':(ICON[x.cat]||""))+'</div><div class="t" style="font-size:22px">'+esc(x.title)+'</div><div class="p">'+rs(x.price)+(x.cat==="Stays"?' / night':'')+'</div><p class="m">'+esc(x.city)+'<br>'+esc(x.meta)+'</p>'+(x.cat==="Cars"?'<h3 style="margin:16px 0 6px">Car details</h3><div class="car-facts">'+[['Brand',brandOf(x)],['Year',yearOf(x)||"Not provided"],['Kilometres driven',x.km?Number(x.km).toLocaleString("en-IN")+" km":"Not provided"],['Fuel',x.fuel||"Not provided"],['Transmission',x.trans||"Not provided"],['Ownership',x.owners||"Not provided"],['Registration area',x.rto||"Not provided"]].map(v=>'<div class="car-fact"><strong>'+esc(v[0])+'</strong><span>'+esc(v[1])+'</span></div>').join("")+'</div><p class="detail-note">Before buying, check the original RC, insurance, service history and vehicle condition. Confirm the details with the seller.</p>':'')+(x.cat==="Cars"&&x.price>=100000?'<p class="m" style="margin-top:8px">Estimated EMI: about <b>'+rs(emiOf(x.price))+'/month</b> for '+(EMI_MONTHS/12)+' years with '+Math.round(EMI_DOWN*100)+'% down payment at '+EMI_RATE+'% a year. This is only an estimate, not a loan offer. Your lender sets the real rate.</p>':'')+
-    (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+(isAssured(x)?'<p class="m"><b style="color:#7c3aed">★ Assured by Bazaar</b> · <button class="link" id="termsBtn" style="color:var(--pri);font-size:inherit">See terms</button></p>':'')+'<a class="btn alt" id="wa" href="#">'+(x.cat==="Stays"?"Ask about booking":"Chat with seller")+' on WhatsApp</a>'+
+    (verified.has(x.ownerId)?'<p class="m" style="color:var(--ok)"><b>✓ Verified seller</b> · checked by Bazaar</p>':'')+(isAssured(x)?'<p class="m"><b style="color:#7c3aed">★ Assured by Bazaar</b> · <button class="link" id="termsBtn" style="color:var(--pri);font-size:inherit">See terms</button></p>':'')+(x.cat==="Cars"&&/^91[6-9]\\d{9}$/.test((x.wa||"").replace(/\\D/g,""))?'<a class="btn alt" id="wa" href="#">Contact seller on WhatsApp</a>':'<p class="note">WhatsApp contact is not available for this older listing. Please check back later.</p>')+
     (mine&&!isFeat(x)&&!x.payTxn?'<button class="btn" id="featBtn">Feature this listing</button>':'')+
     (mine&&x.payTxn&&!isFeat(x)?'<p class="note">Payment submitted. Waiting for approval.</p>':'')+
     (mine||isAdmin?'<button class="btn bad" id="delBtn">Delete listing</button>':'');
   const wa=(x.wa||"").replace(/\D/g,"");
-  $("wa").href="https://wa.me/"+wa+"?text="+encodeURIComponent(msg);$("wa").target="_blank";$("wa").rel="noopener";
+  if($("wa")){$("wa").href="https://wa.me/"+wa+"?text="+encodeURIComponent(msg);$("wa").target="_blank";$("wa").rel="noopener";}
   if($("featBtn"))$("featBtn").onclick=()=>{$("det").close();openPay(x.id,x.title)};
   if($("termsBtn"))$("termsBtn").onclick=()=>{$("termsText").textContent=assuranceText;$("terms").showModal()};
   if(isAdmin&&assuranceText.trim()){const ab=document.createElement("button");ab.className="btn gh";ab.textContent=assured.has(x.id)?"Remove Assured by Bazaar":"Mark as Assured by Bazaar (my own car)";
@@ -479,6 +479,9 @@ $("pPriceL").textContent="Price";$("carFields").style.display="grid";
 $("pSave").onclick=async()=>{
   const t=$("pTitle").value.trim(),p=+$("pPrice").value;
   if(!t||!p){$("postErr").textContent="Enter a title and a price.";return}
+  const waRaw=$("pWa").value.replace(/\D/g,"");
+  const wa=waRaw.length===10?"91"+waRaw:waRaw;
+  if(!/^91[6-9]\d{9}$/.test(wa)){$("postErr").textContent="Enter a valid Indian WhatsApp number: 10 digits or 91 followed by 10 digits.";return}
   const isCar=true;
   if(isCar&&(!$("pBrand").value||!$("pYear").value||!$("pFuel").value||!$("pTrans").value||!$("pOwners").value||!(+$("pKm").value>0))){$("postErr").textContent="For cars, fill brand, year, km driven, fuel, gearbox and owners.";return}
   if(isCar&&$("pRto").value.trim()&&!/^[A-Za-z]{2}\d{1,2}$/.test($("pRto").value.trim())){$("postErr").textContent="Registration should look like TS02.";return}
@@ -494,7 +497,7 @@ $("pSave").onclick=async()=>{
     $("postErr").textContent="";
   }catch(e){$("postErr").textContent="Could not read one of the photos. Try other photos.";$("pSave").disabled=false;return}
   try{
-    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:$("pBrand").value,year:isCar?+$("pYear").value:0,km:isCar?+$("pKm").value:0,fuel:isCar?$("pFuel").value:"",trans:isCar?$("pTrans").value:"",owners:isCar?$("pOwners").value:"",rto:isCar?$("pRto").value.trim().toUpperCase():"",ownerId:user.uid,cat:"Cars",title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Cars Bazaar",wa:$("pWa").value.replace(/\D/g,""),payTxn:"",status:"pending",ts:Date.now()});
+    const r=await addDoc(collection(db,"listings"),{photo,photoCount:fulls.length,brand:$("pBrand").value,year:isCar?+$("pYear").value:0,km:isCar?+$("pKm").value:0,fuel:isCar?$("pFuel").value:"",trans:isCar?$("pTrans").value:"",owners:isCar?$("pOwners").value:"",rto:isCar?$("pRto").value.trim().toUpperCase():"",ownerId:user.uid,cat:"Cars",title:t,price:p,city:$("pCity").value.trim()||"Your city",meta:"Posted on Cars Bazaar",wa,payTxn:"",status:"pending",ts:Date.now()});
     let bad=0;
     for(let i=0;i<fulls.length;i++){$("postErr").textContent="Uploading photo "+(i+1)+" of "+fulls.length+"...";try{await setDoc(doc(db,"listings",r.id,"photos","p"+i),{data:fulls[i],i})}catch(e){bad++}}
     $("postErr").textContent="";

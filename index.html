@@ -525,8 +525,9 @@ function authErr(e){const c=(e&&e.code)||"";
   c.includes("invalid-email")||c.includes("invalid-credential")||c.includes("wrong")||c.includes("user-not-found")?"Email or password is wrong.":
   c.includes("network")?"No internet connection.":"Could not sign in.";
   return m+(c?" ("+c+")":"")}
-$("authBtn").onclick=()=>{if(user){signOut(auth)}else{$("authErr").textContent="";$("auth").showModal()}};
-$("authClose").onclick=()=>$("auth").close();
+$("authBtn").type="button";
+$("authBtn").onclick=()=>{if(user){signOut(auth);return}const dlg=$("auth");$("authErr").textContent="";try{if(!dlg.open){if(typeof dlg.showModal==="function")dlg.showModal();else dlg.setAttribute("open","")}}catch(e){dlg.setAttribute("open","")}};
+$("authClose").onclick=()=>{const dlg=$("auth");if(typeof dlg.close==="function")dlg.close();else dlg.removeAttribute("open")};
 $("googleBtn").onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider());$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
 $("signin").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};
 $("signup").onclick=async()=>{try{await createUserWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("auth").close()}catch(e){$("authErr").textContent=authErr(e)}};

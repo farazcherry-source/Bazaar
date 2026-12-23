@@ -106,7 +106,6 @@ label{display:block;margin:10px 0 3px;color:var(--mute);font-size:14px}
     <select id="sort" aria-label="Sort"><option value="feat">Featured first</option><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></div>
   <div id="list"></div>
   <p class="note" id="status" aria-live="polite">Loading listings...</p>
-  <p class="note" id="who" style="word-break:break-all"></p>
   <section aria-labelledby="local-seo-title" style="margin:26px 0 12px;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:12px">
     <h2 id="local-seo-title" style="font-size:21px;line-height:1.3;margin:0 0 10px">Buy and Sell Used Cars in Karimnagar</h2>
     <p style="margin:0 0 10px;line-height:1.6;color:var(--mute)">Looking for a used car in Karimnagar? Cars Bazaar helps you explore pre-owned car listings in one place. Check the available photos and vehicle details, compare cars that match your needs, and contact the seller directly through WhatsApp.</p>
@@ -368,8 +367,8 @@ if(db){
   onAuthStateChanged(auth,async u=>{
     user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("myListingsBtn").style.display=u?"inline-block":"none";$("review").style.display="none";$("termsEdit").style.display="none";
     if(u){let why="";try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin){$("review").style.display="block";$("termsEdit").style.display="block"}}catch(e){why=" Error: "+((e&&e.code)||"unknown")+"."}
-      $("adminDashboardBtn").style.display=isAdmin?"inline-block":"none";$("who").textContent="Signed in as "+(u.email||u.phoneNumber||"unknown")+". Admin: "+(isAdmin?"yes":"no")+"."+why+" Your ID: "+u.uid}
-    else {$("who").textContent="";$("adminDashboardBtn").style.display="none";if($("adminDashboard").open)$("adminDashboard").close()}
+      $("adminDashboardBtn").style.display=isAdmin?"inline-block":"none";
+    else {$("adminDashboardBtn").style.display="none";if($("adminDashboard").open)$("adminDashboard").close()}
     render();
   });
 }

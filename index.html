@@ -367,7 +367,7 @@ if(db){
   onAuthStateChanged(auth,async u=>{
     user=u;isAdmin=false;$("authBtn").textContent=u?"Sign out":"Sign in";$("myListingsBtn").style.display=u?"inline-block":"none";$("review").style.display="none";$("termsEdit").style.display="none";
     if(u){let why="";try{const s=await getDoc(doc(db,"admins",u.uid));isAdmin=s.exists();if(isAdmin){$("review").style.display="block";$("termsEdit").style.display="block"}}catch(e){why=" Error: "+((e&&e.code)||"unknown")+"."}
-      $("adminDashboardBtn").style.display=isAdmin?"inline-block":"none";
+      $("adminDashboardBtn").style.display=isAdmin?"inline-block":"none";}
     else {$("adminDashboardBtn").style.display="none";if($("adminDashboard").open)$("adminDashboard").close()}
     render();
   });

@@ -182,6 +182,20 @@ header{background:#fff;padding:10px max(18px,calc((100vw - 1180px)/2));box-shado
  .brand-mark{width:94%}
 }
 
+
+/* Brand marks are paired with readable names for instant recognition */
+.brand-btn{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;min-height:76px;padding:10px 12px}
+.brand-mark{display:grid;place-items:center;width:58px;height:44px;flex:0 0 58px}
+.brand-mark svg{display:block;width:100%;height:100%;max-width:58px;max-height:44px}
+.brand-name{font-size:14px;font-weight:800;line-height:1.15;color:#17345f;text-align:left;white-space:normal}
+@media(max-width:760px){
+ .brand-btn{gap:5px;min-height:68px;padding:8px 5px}
+ .brand-mark{width:36px;height:36px;flex-basis:36px}
+ .brand-mark svg{max-width:36px;max-height:36px}
+ .brand-name{font-size:11px;text-align:center;white-space:nowrap;letter-spacing:-.3px}
+}
+@media(max-width:370px){.brand-btn{gap:3px;padding:7px 3px}.brand-mark{width:30px;height:30px;flex-basis:30px}.brand-name{font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -391,14 +405,14 @@ const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}cat
 
 const popular=["Maruti Suzuki","Hyundai","Tata","Toyota","Honda","Kia"];
 const brandMarks={
-"Maruti Suzuki":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M12 30 L50 7 L88 30 L50 56Z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M27 30 L50 18 L73 30 L50 44Z" fill="currentColor"/></svg>',
-"Hyundai":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M23 15 Q50 3 77 15 L86 47 Q50 62 14 47Z" fill="none" stroke="currentColor" stroke-width="5"/><path d="M25 22 L42 22 L50 42 L58 22 L75 22 L68 48 L57 48 L50 32 L43 48 L32 48Z" fill="currentColor"/></svg>',
-"Tata":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M18 15 Q50 1 82 15 L76 25 Q50 15 24 25Z M45 22 L55 22 L55 55 L45 55Z" fill="currentColor"/></svg>',
-"Toyota":'<svg viewBox="0 0 100 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6"><ellipse cx="50" cy="32" rx="37" ry="23"/><ellipse cx="50" cy="32" rx="14" ry="22"/><ellipse cx="50" cy="27" rx="31" ry="12"/></g></svg>',
-"Honda":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M24 10 H76 L83 54 H17Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M34 18 H44 L50 34 L56 18 H66 L61 47 H53 L50 34 L47 47 H39Z" fill="currentColor"/></svg>',
-"Kia":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M12 16 H29 L29 42 L50 16 H67 L45 42 H69 L85 16 H96 L73 50 H36 L36 31 L20 50 H12Z" fill="currentColor"/></svg>'
+"Maruti Suzuki":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M28 8 C10 19 22 30 43 31 C68 32 80 42 61 55 C48 64 25 54 18 46 L30 39 C40 49 54 49 60 43 C65 37 48 36 35 34 C10 29 12 14 28 8Z" fill="#0756bd"/><path d="M35 10 L48 7 L77 51 L64 56Z" fill="#0756bd"/></svg>',
+"Hyundai":'<svg viewBox="0 0 100 64" aria-hidden="true"><ellipse cx="50" cy="32" rx="40" ry="24" transform="rotate(-12 50 32)" fill="none" stroke="#0756bd" stroke-width="5"/><path d="M24 22 L42 22 L50 43 L58 22 L76 22 M31 44 L69 44" fill="none" stroke="#0756bd" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+"Tata":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M12 22 Q50 0 88 22 L80 31 Q50 17 20 31Z" fill="#0756bd"/><path d="M43 24 H57 V58 H43Z" fill="#0756bd"/></svg>',
+"Toyota":'<svg viewBox="0 0 100 64" aria-hidden="true"><g fill="none" stroke="#0756bd" stroke-width="6"><ellipse cx="50" cy="32" rx="39" ry="24"/><ellipse cx="50" cy="32" rx="14" ry="23/><ellipse cx="50" cy="25" rx="31" ry="12"/></g></svg>',
+"Honda":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M22 9 H78 L85 55 H15Z" fill="none" stroke="#0756bd" stroke-width="5" stroke-linejoin="round"/><path d="M32 17 H44 L50 34 L56 17 H68 L63 48 H54 L50 35 L46 48 H37Z" fill="#0756bd"/></svg>',
+"Kia":'<svg viewBox="0 0 100 64" aria-hidden="true"><text x="50" y="47" text-anchor="middle" font-family="Arial,sans-serif" font-size="43" font-weight="900" letter-spacing="-5" fill="#0756bd">KИ</text></svg>'
 };
-$("popularBrands").innerHTML=popular.map(b=>'<button class="brand-btn" data-brand="'+esc(b)+'" aria-label="'+esc(b)+'" title="'+esc(b)+'"><span class="brand-mark">'+brandMarks[b]+'</span></button>').join("");
+$("popularBrands").innerHTML=popular.map(b=>'<button class="brand-btn" data-brand="'+esc(b)+'" aria-label="'+esc(b)+'" title="'+esc(b)+'"><span class="brand-mark">'+brandMarks[b]+'</span><span class="brand-name">'+esc(b)+'</span></button>').join("");
 $("popularBrands").onclick=e=>{const b=e.target.closest("[data-brand]");if(!b)return;cat="All Cars";chips();$("fBrand").value=b.dataset.brand;render();$("list").scrollIntoView({behavior:"smooth",block:"start"})};
 $("exploreCars").onclick=()=>$("list").scrollIntoView({behavior:"smooth",block:"start"});
 $("heroSell").onclick=()=>$("post").click();

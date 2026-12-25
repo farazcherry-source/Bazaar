@@ -151,6 +151,37 @@ header{background:#fff;padding:10px max(18px,calc((100vw - 1180px)/2));box-shado
  .card-arrow{width:24px;height:24px}
 }
 
+
+/* Reference-inspired hero cleanup and logo-first brand tiles */
+.hero:before{width:46%;height:22%;border:0;border-radius:100% 0 0 100%;background:#ffcc00;right:-18%;top:55%;transform:rotate(-13deg);opacity:.95}
+.hero-sun{background:rgba(255,255,255,.34)}
+.hero-car svg{filter:drop-shadow(0 18px 16px rgba(15,54,100,.24))}
+.brand-btn{display:grid;place-items:center;min-height:76px;padding:10px;background:#fff;color:#0756bd}
+.brand-mark{display:grid;place-items:center;width:min(100%,116px);height:48px}
+.brand-mark svg{display:block;width:100%;height:100%;max-width:112px;max-height:54px}
+@media(max-width:760px){
+ .hero:before{width:72%;height:15%;right:-28%;top:62%;transform:rotate(-12deg)}
+ .hero-sun{width:155px;height:155px;right:18%;top:5%;background:rgba(255,255,255,.48)}
+ .hero-car{min-height:180px;margin:3px -8px 0}
+ .hero-car svg{max-height:205px;max-width:480px}
+ .hero-road{bottom:7px}
+ .hero-actions .btn.action-card{gap:5px;padding:9px 7px;min-height:96px}
+ .action-icon{width:34px;height:40px;font-size:29px}
+ .action-card strong{font-size:14px;white-space:nowrap;letter-spacing:-.35px}
+ .action-card small{font-size:10px;white-space:nowrap}
+ .card-arrow{width:23px;height:23px;font-size:20px}
+ .rupee-icon{width:36px;height:36px;font-size:24px}
+ .brand-btn{min-height:68px;padding:8px}
+ .brand-mark{height:42px;width:88%}
+}
+@media(max-width:370px){
+ .hero-actions .btn.action-card{gap:3px;padding:8px 5px}
+ .action-card strong{font-size:12px}
+ .action-card small{font-size:9px}
+ .card-arrow{width:20px;height:20px}
+ .brand-mark{width:94%}
+}
+
 </style>
 </head>
 <body>
@@ -359,7 +390,15 @@ try{favs=JSON.parse(localStorage.getItem("bz_favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("bz_favs",JSON.stringify(favs))}catch(e){}};
 
 const popular=["Maruti Suzuki","Hyundai","Tata","Toyota","Honda","Kia"];
-$("popularBrands").innerHTML=popular.map(b=>'<button class="brand-btn" data-brand="'+esc(b)+'">'+esc(b)+'</button>').join("");
+const brandMarks={
+"Maruti Suzuki":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M12 30 L50 7 L88 30 L50 56Z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M27 30 L50 18 L73 30 L50 44Z" fill="currentColor"/></svg>',
+"Hyundai":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M23 15 Q50 3 77 15 L86 47 Q50 62 14 47Z" fill="none" stroke="currentColor" stroke-width="5"/><path d="M25 22 L42 22 L50 42 L58 22 L75 22 L68 48 L57 48 L50 32 L43 48 L32 48Z" fill="currentColor"/></svg>',
+"Tata":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M18 15 Q50 1 82 15 L76 25 Q50 15 24 25Z M45 22 L55 22 L55 55 L45 55Z" fill="currentColor"/></svg>',
+"Toyota":'<svg viewBox="0 0 100 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6"><ellipse cx="50" cy="32" rx="37" ry="23"/><ellipse cx="50" cy="32" rx="14" ry="22"/><ellipse cx="50" cy="27" rx="31" ry="12"/></g></svg>',
+"Honda":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M24 10 H76 L83 54 H17Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M34 18 H44 L50 34 L56 18 H66 L61 47 H53 L50 34 L47 47 H39Z" fill="currentColor"/></svg>',
+"Kia":'<svg viewBox="0 0 100 64" aria-hidden="true"><path d="M12 16 H29 L29 42 L50 16 H67 L45 42 H69 L85 16 H96 L73 50 H36 L36 31 L20 50 H12Z" fill="currentColor"/></svg>'
+};
+$("popularBrands").innerHTML=popular.map(b=>'<button class="brand-btn" data-brand="'+esc(b)+'" aria-label="'+esc(b)+'" title="'+esc(b)+'"><span class="brand-mark">'+brandMarks[b]+'</span></button>').join("");
 $("popularBrands").onclick=e=>{const b=e.target.closest("[data-brand]");if(!b)return;cat="All Cars";chips();$("fBrand").value=b.dataset.brand;render();$("list").scrollIntoView({behavior:"smooth",block:"start"})};
 $("exploreCars").onclick=()=>$("list").scrollIntoView({behavior:"smooth",block:"start"});
 $("heroSell").onclick=()=>$("post").click();
